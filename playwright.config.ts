@@ -40,6 +40,10 @@ export default defineConfig({
     video: 'retain-on-failure',
     trace: 'retain-on-failure',
     ignoreHTTPSErrors: true,
+    // SIGNO pide "Acceso a la red local" (Local Network Access) al cargar. Concedemos
+    // ese permiso de antemano —equivale a pulsar "Permitir"— para que la automatización
+    // no se quede esperando el diálogo y entre sola en cada corrida.
+    permissions: ['local-network-access'],
   },
   projects: [
     { name: 'chromium', use: { ...devices['Desktop Chrome'] } },

@@ -115,6 +115,14 @@ nueveonce-qa-automation/
 2. Registra la suite en `platform/suites.js` (`id`, `name`, `spec`, `cases`).
 3. Recarga el panel con **↻ Actualizar**.
 
+## Acceso a la red local (Local Network Access)
+
+Al cargar, SIGNO solicita el permiso de Chrome **"Acceso a la red local"**. Si no se
+concede, Chrome muestra un diálogo (Permitir/Bloquear) y la automatización se queda
+esperando. La config lo concede de antemano
+(`use.permissions: ['local-network-access']` en `playwright.config.ts`) —equivale a pulsar
+**Permitir**— para que cada corrida entre sola, sin diálogos.
+
 ## Notas sobre selectores
 
 SIGNO es una SPA con enrutamiento por hash (`#/`). El Page Object de login usa selectores
