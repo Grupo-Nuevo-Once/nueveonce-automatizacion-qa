@@ -4,6 +4,12 @@ import * as dotenv from 'dotenv';
 dotenv.config();
 
 /**
+ * Ralentiza cada acción (en ms) para poder seguir la ejecución visible.
+ * Configurable con SLOW_MO en .env. 0 = sin retardo (velocidad normal).
+ */
+const SLOW_MO = Number(process.env.SLOW_MO ?? 500);
+
+/**
  * Configuración de Playwright para la automatización de SIGNO (Nueve Once).
  * El objetivo (BASE_URL) y las credenciales se leen de .env.
  */
@@ -34,6 +40,8 @@ export default defineConfig({
   use: {
     baseURL: process.env.BASE_URL || 'https://signo.staging.nueveonce.com',
     headless: (process.env.HEADLESS ?? 'true') !== 'false',
+    // Retardo entre acciones para ver la ejecución con calma (ajusta SLOW_MO en .env).
+    launchOptions: { slowMo: SLOW_MO },
     actionTimeout: 15_000,
     navigationTimeout: 30_000,
     screenshot: 'only-on-failure',
