@@ -43,10 +43,15 @@ BASE_URL=https://signo.staging.nueveonce.com
 QA_USERNAME=automatizacionqa@yopmail.com
 QA_PASSWORD=********
 PLATFORM_PORT=3100
-HEADLESS=true
+HEADLESS=false
+SLOW_MO=500
 ```
 
 > `.env` está en `.gitignore`: la clave **nunca** se sube al repositorio.
+>
+> `SLOW_MO` es el retardo en milisegundos entre cada acción en modo visible, para seguir
+> la ejecución con calma. Súbelo (p. ej. `1000`) para verlo más lento o ponlo en `0` para
+> velocidad normal.
 
 ## Uso
 
