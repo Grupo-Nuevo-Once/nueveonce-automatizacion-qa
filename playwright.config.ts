@@ -16,9 +16,20 @@ export default defineConfig({
   timeout: 60_000,
   expect: { timeout: 15_000 },
   reporter: [
-    ['list'],
-    ['html', { outputFolder: 'playwright-report', open: 'never' }],
-    ['json', { outputFile: 'test-results/results.json' }],
+    ['line'],
+    [
+      'allure-playwright',
+      {
+        resultsDir: 'allure-results',
+        detail: true,
+        suiteTitle: true,
+        environmentInfo: {
+          Target: process.env.BASE_URL || 'https://signo.staging.nueveonce.com',
+          Framework: 'Playwright',
+          Node: process.version,
+        },
+      },
+    ],
   ],
   use: {
     baseURL: process.env.BASE_URL || 'https://signo.staging.nueveonce.com',

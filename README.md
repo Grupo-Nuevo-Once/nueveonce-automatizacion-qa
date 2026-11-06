@@ -5,8 +5,9 @@ Plataforma local de automatización de pruebas **E2E** para **SIGNO** (entorno
 las pruebas escritas en **Playwright + TypeScript**.
 
 Es una versión mejorada de un panel de QA: ejecución en vivo con consola en tiempo real,
-ejecución visible (headed) o headless, reporte HTML de Playwright, apertura directa del
-`.spec.ts` en VS Code, filtro de suites y ejecución de casos individuales.
+ejecución visible (headed) o headless, **reporte Allure** (generado automáticamente tras
+cada corrida), apertura directa del `.spec.ts` en VS Code, filtro de suites y ejecución de
+casos individuales.
 
 ---
 
@@ -14,6 +15,7 @@ ejecución visible (headed) o headless, reporte HTML de Playwright, apertura dir
 
 - Node.js 18+ (probado con Node 22)
 - npm
+- **Java 8+** en el PATH (lo usa la CLI de Allure para generar el reporte)
 - (Opcional) VS Code con el comando `code` en el PATH, para el botón **VS Code**
 
 > ⚠️ **staging bloquea navegadores headless.** `signo.staging.nueveonce.com` tiene un
@@ -62,7 +64,7 @@ Desde el panel puedes:
 - **Ejecutar** una suite en headless.
 - **Ejecutar visible** para ver el navegador.
 - **Correr** un caso de prueba puntual.
-- **Ver reporte** (reporte HTML de Playwright).
+- **Ver reporte** (reporte **Allure**, se genera solo tras cada corrida).
 - Abrir el `.spec.ts` en **VS Code**.
 - Seguir la salida en vivo en la consola inferior.
 
@@ -72,8 +74,16 @@ Desde el panel puedes:
 npm test                 # todas las suites (headless)
 npm run test:headed      # con navegador visible
 npm run test:login       # solo la suite de Login
-npm run report           # abre el último reporte HTML
+npm run report           # genera y abre el reporte Allure
+npm run allure:generate  # solo genera allure-report/ desde allure-results/
 ```
+
+### Reporte Allure
+
+El reporter `allure-playwright` escribe los resultados en `allure-results/` en cada corrida.
+El panel genera el reporte HTML en `allure-report/` (con `allure generate`) y lo sirve en
+**http://localhost:3100/report**. El Trend se conserva entre corridas reutilizando el
+historial del reporte anterior. Requiere **Java** en el PATH.
 
 ## Estructura
 
