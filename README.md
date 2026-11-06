@@ -1,0 +1,116 @@
+# QA Agent Platform · Nueve Once (SIGNO)
+
+Plataforma local de automatización de pruebas **E2E** para **SIGNO** (entorno
+`staging` de Nueve Once). Trae un **panel web** para listar y ejecutar las suites, y
+las pruebas escritas en **Playwright + TypeScript**.
+
+Es una versión mejorada de un panel de QA: ejecución en vivo con consola en tiempo real,
+ejecución visible (headed) o headless, reporte HTML de Playwright, apertura directa del
+`.spec.ts` en VS Code, filtro de suites y ejecución de casos individuales.
+
+---
+
+## Requisitos
+
+- Node.js 18+ (probado con Node 22)
+- npm
+- (Opcional) VS Code con el comando `code` en el PATH, para el botón **VS Code**
+
+> ⚠️ **staging bloquea navegadores headless.** `signo.staging.nueveonce.com` tiene un
+> filtro anti-bot que responde **"Access Restricted"** a los navegadores headless (y a
+> clientes de datacenter). Un **navegador real/visible sí pasa**, así que las pruebas se
+> corren en **modo visible** (`HEADLESS=false`, o el botón **Ejecutar visible**).
+>
+> La solución limpia y definitiva no es disfrazar el navegador, sino que el equipo de
+> infraestructura **permita explícitamente el runner de QA** en staging (allowlist por
+> IP, por una cabecera/token propia, o un service token de Cloudflare Access). Con eso,
+> las corridas headless y el CI funcionarían sin modo visible.
+
+## Instalación
+
+```bash
+npm install
+npm run install:browsers   # descarga Chromium para Playwright
+cp .env.example .env        # en Windows: copy .env.example .env
+```
+
+Edita `.env` y pon la **clave** del usuario de automatización:
+
+```env
+BASE_URL=https://signo.staging.nueveonce.com
+QA_USERNAME=automatizacionqa@yopmail.com
+QA_PASSWORD=********
+PLATFORM_PORT=3100
+HEADLESS=true
+```
+
+> `.env` está en `.gitignore`: la clave **nunca** se sube al repositorio.
+
+## Uso
+
+### Panel web
+
+```bash
+npm run platform
+```
+
+Abre **http://localhost:3100**. (Los puertos 3001 y 3002 están reservados para otra
+plataforma; por eso este usa **3100**, configurable en `PLATFORM_PORT`.)
+
+Desde el panel puedes:
+
+- **Ejecutar** una suite en headless.
+- **Ejecutar visible** para ver el navegador.
+- **Correr** un caso de prueba puntual.
+- **Ver reporte** (reporte HTML de Playwright).
+- Abrir el `.spec.ts` en **VS Code**.
+- Seguir la salida en vivo en la consola inferior.
+
+### Línea de comandos
+
+```bash
+npm test                 # todas las suites (headless)
+npm run test:headed      # con navegador visible
+npm run test:login       # solo la suite de Login
+npm run report           # abre el último reporte HTML
+```
+
+## Estructura
+
+```
+nueveonce-qa-automation/
+├─ tests/
+│  ├─ login.spec.ts              # Suite: Login
+│  └─ support/
+│     ├─ env.ts                  # lee .env (BASE_URL, credenciales)
+│     └─ pages/login.page.ts     # Page Object del login (selectores resilientes)
+├─ platform/
+│  ├─ server.js                  # servidor Express del panel (puerto 3100)
+│  ├─ suites.js                  # registro de suites
+│  └─ public/                    # UI (index.html, styles.css, app.js)
+├─ playwright.config.ts
+├─ .env.example
+└─ README.md
+```
+
+## Suites
+
+| Suite | Archivo | Casos |
+|---|---|---|
+| **Login** | `tests/login.spec.ts` | Ingresar usuario y clave |
+
+### Agregar una suite nueva
+
+1. Crea `tests/<nombre>.spec.ts`.
+2. Registra la suite en `platform/suites.js` (`id`, `name`, `spec`, `cases`).
+3. Recarga el panel con **↻ Actualizar**.
+
+## Notas sobre selectores
+
+SIGNO es una SPA con enrutamiento por hash (`#/`). El Page Object de login usa selectores
+resilientes (email/username, `formControlName`, placeholder, `type=password`,
+`button[type=submit]`). Si el formulario real difiere, ajusta **solo**
+`tests/support/pages/login.page.ts`.
+
+La verificación de login exitoso usa señales reales del Dashboard de SIGNO: el encabezado
+**“Dashboard”** y el botón **“Cerrar sesión”**.

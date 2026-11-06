@@ -1,0 +1,27 @@
+{
+  "name": "nueveonce-qa-automation",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Plataforma local de automatización QA E2E para SIGNO (Nueve Once): panel web + suites con Playwright y TypeScript.",
+  "scripts": {
+    "platform": "node platform/server.js",
+    "start": "node platform/server.js",
+    "test": "playwright test",
+    "test:headed": "playwright test --headed",
+    "test:login": "playwright test tests/login.spec.ts",
+    "report": "playwright show-report playwright-report",
+    "postinstall": "echo \"Recuerda: npm run install:browsers\"",
+    "install:browsers": "playwright install chromium"
+  },
+  "keywords": ["qa", "e2e", "playwright", "automation", "nueveonce", "signo"],
+  "license": "UNLICENSED",
+  "devDependencies": {
+    "@playwright/test": "^1.49.1",
+    "@types/node": "^22.10.5",
+    "typescript": "^5.7.3"
+  },
+  "dependencies": {
+    "dotenv": "^16.4.7",
+    "express": "^4.21.2"
+  }
+}

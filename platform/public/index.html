@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>QA Agent Platform · Nueve Once</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <header class="topbar">
+      <div class="brand">
+        <span class="brand-dot" aria-hidden="true"></span>
+        <div class="brand-text">
+          <h1>QA Agent Platform</h1>
+          <p>Automatización E2E · Nueve Once (SIGNO)</p>
+        </div>
+      </div>
+      <div class="env">
+        <span class="badge badge-env" id="envBadge">staging</span>
+        <a class="target" id="targetLink" href="#" target="_blank" rel="noopener"></a>
+      </div>
+    </header>
+
+    <main class="container">
+      <section class="toolbar">
+        <div class="toolbar-left">
+          <h2>SUITES</h2>
+          <span class="stats" id="stats"></span>
+        </div>
+        <div class="toolbar-right">
+          <input
+            id="search"
+            class="search"
+            type="search"
+            placeholder="Filtrar suites…"
+            autocomplete="off"
+          />
+          <button class="btn btn-ghost" id="refreshBtn" title="Recargar suites">↻ Actualizar</button>
+          <button class="btn btn-primary" id="runAllBtn">▶ Ejecutar todo</button>
+        </div>
+      </section>
+
+      <section id="suites" class="suites" aria-live="polite"></section>
+    </main>
+
+    <!-- Consola de corrida -->
+    <aside class="drawer" id="drawer" aria-hidden="true">
+      <div class="drawer-head">
+        <div class="drawer-title">
+          <span class="dot" id="drawerDot"></span>
+          <strong id="drawerSuite">—</strong>
+          <span class="chip" id="drawerStatus">—</span>
+          <span class="muted" id="drawerMeta"></span>
+        </div>
+        <div class="drawer-actions">
+          <a class="btn btn-ghost btn-sm" id="drawerReport" href="/report" target="_blank" rel="noopener">Ver reporte</a>
+          <button class="btn btn-ghost btn-sm" id="drawerClose">✕</button>
+        </div>
+      </div>
+      <pre class="console" id="console">Esperando corrida…</pre>
+    </aside>
+
+    <div class="toasts" id="toasts"></div>
+
+    <template id="suiteCard">
+      <article class="card" data-suite>
+        <div class="card-main">
+          <div class="card-title">
+            <h3 data-name></h3>
+            <span class="badge badge-count" data-count></span>
+            <span class="badge badge-tag" data-tag hidden></span>
+          </div>
+          <p class="card-desc" data-desc></p>
+          <div class="card-meta">
+            <span class="status" data-status></span>
+            <code class="spec" data-spec></code>
+          </div>
+          <div class="cases" data-cases hidden></div>
+        </div>
+        <div class="card-actions">
+          <button class="btn btn-primary btn-sm" data-run>▶ Ejecutar</button>
+          <button class="btn btn-ghost btn-sm" data-run-headed>◉ Ejecutar visible</button>
+          <a class="btn btn-ghost btn-sm" data-report href="/report" target="_blank" rel="noopener">Ver reporte</a>
+          <button class="btn btn-ghost btn-sm" data-vscode>VS Code</button>
+          <button class="btn btn-ghost btn-sm" data-toggle-cases>Casos ▾</button>
+        </div>
+      </article>
+    </template>
+
+    <script src="app.js"></script>
+  </body>
+</html>
