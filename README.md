@@ -113,6 +113,7 @@ nueveonce-qa-automation/
 | Suite | Archivo | Casos |
 |---|---|---|
 | **Login** | `tests/login.spec.ts` | Ingresar usuario y clave |
+| **Citas - Especialistas** | `tests/citas-especialistas.spec.ts` | Agendar cita a paciente afiliado |
 
 ### Agregar una suite nueva
 
