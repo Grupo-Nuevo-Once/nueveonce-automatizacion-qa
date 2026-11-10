@@ -44,14 +44,14 @@ QA_USERNAME=automatizacionqa@yopmail.com
 QA_PASSWORD=********
 PLATFORM_PORT=3100
 HEADLESS=false
-SLOW_MO=1000
+SLOW_MO=3000
 ```
 
 > `.env` está en `.gitignore`: la clave **nunca** se sube al repositorio.
 >
 > `SLOW_MO` es el retardo en milisegundos entre cada acción en modo visible, para seguir
-> la ejecución con calma. Súbelo (p. ej. `1500`) para verlo más lento o ponlo en `0` para
-> velocidad normal.
+> la ejecución con calma. Súbelo (p. ej. `4000`) para verlo aún más lento o ponlo en `0`
+> para velocidad normal.
 
 ## Uso
 

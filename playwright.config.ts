@@ -7,7 +7,7 @@ dotenv.config();
  * Ralentiza cada acción (en ms) para poder seguir la ejecución visible.
  * Configurable con SLOW_MO en .env. 0 = sin retardo (velocidad normal).
  */
-const SLOW_MO = Number(process.env.SLOW_MO ?? 1000);
+const SLOW_MO = Number(process.env.SLOW_MO ?? 3000);
 
 /**
  * Configuración de Playwright para la automatización de SIGNO (Nueve Once).
