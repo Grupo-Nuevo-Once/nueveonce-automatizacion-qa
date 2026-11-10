@@ -114,6 +114,14 @@ nueveonce-qa-automation/
 |---|---|---|
 | **Login** | `tests/login.spec.ts` | Ingresar usuario y clave |
 | **Citas - Especialistas** | `tests/citas-especialistas.spec.ts` | Agendar cita a paciente afiliado |
+| **Citas (listado)** | `tests/citas-listado.spec.ts` | Ver y filtrar el listado de citas |
+| **Calendario** | `tests/calendario.spec.ts` | Ver el calendario de citas |
+| **Esquema del día** | `tests/esquema-dia.spec.ts` | Ver el esquema del día |
+| **Agenda semanal** | `tests/agenda-semanal.spec.ts` | Ver la agenda semanal |
+| **Registrar en sede** | `tests/registrar-en-sede.spec.ts` | Abrir el formulario y seleccionar paciente |
+| **Especialidades** | `tests/especialidades.spec.ts` | Ver y buscar especialidades |
+| **Doctores** | `tests/doctores.spec.ts` | Ver y buscar doctores |
+| **Sedes** | `tests/sedes.spec.ts` | Ver y buscar sedes |
 
 ### Agregar una suite nueva
 

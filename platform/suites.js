@@ -32,4 +32,113 @@ module.exports = [
       },
     ],
   },
+  {
+    id: 'citas-listado',
+    name: 'Citas (listado)',
+    spec: 'tests/citas-listado.spec.ts',
+    description: 'Listado y filtros de citas del módulo de Especialistas (staging).',
+    tags: ['citas', 'especialistas', 'smoke'],
+    cases: [
+      {
+        name: 'Ver y filtrar el listado de citas',
+        description:
+          'Abre el listado de citas, filtra por documento del paciente y verifica que la cita del paciente aparece.',
+      },
+    ],
+  },
+  {
+    id: 'calendario',
+    name: 'Calendario',
+    spec: 'tests/calendario.spec.ts',
+    description: 'Calendario de citas del módulo de Especialistas (staging).',
+    tags: ['calendario', 'especialistas', 'smoke'],
+    cases: [
+      {
+        name: 'Ver el calendario de citas',
+        description:
+          'Abre el Calendario de Citas, verifica la grilla semanal y el control de navegación (Hoy).',
+      },
+    ],
+  },
+  {
+    id: 'esquema-dia',
+    name: 'Esquema del día',
+    spec: 'tests/esquema-dia.spec.ts',
+    description: 'Esquema del día del módulo de Especialistas (staging).',
+    tags: ['esquema-dia', 'especialistas', 'smoke'],
+    cases: [
+      {
+        name: 'Ver el esquema del día',
+        description:
+          'Abre el Esquema del Día y verifica que cargan los bloques de horario y sus contadores.',
+      },
+    ],
+  },
+  {
+    id: 'agenda-semanal',
+    name: 'Agenda semanal',
+    spec: 'tests/agenda-semanal.spec.ts',
+    description: 'Agenda semanal (tablero por doctor) del módulo de Especialistas (staging).',
+    tags: ['agenda', 'especialistas', 'smoke'],
+    cases: [
+      {
+        name: 'Ver la agenda semanal',
+        description:
+          'Abre la Agenda semanal y verifica que el tablero de la semana carga con los cupos libres.',
+      },
+    ],
+  },
+  {
+    id: 'registrar-en-sede',
+    name: 'Registrar en sede',
+    spec: 'tests/registrar-en-sede.spec.ts',
+    description: 'Registro de consulta en sede (walk-in) del módulo de Especialistas (staging).',
+    tags: ['sede', 'especialistas', 'smoke'],
+    cases: [
+      {
+        name: 'Abrir el formulario y seleccionar paciente',
+        description:
+          'Abre el formulario de registro en sede, valida sus campos requeridos y selecciona al paciente por nombre (no envía).',
+      },
+    ],
+  },
+  {
+    id: 'especialidades',
+    name: 'Especialidades',
+    spec: 'tests/especialidades.spec.ts',
+    description: 'Catálogo de Especialidades Médicas del módulo de Especialistas (staging).',
+    tags: ['catalogo', 'especialistas', 'smoke'],
+    cases: [
+      {
+        name: 'Ver y buscar especialidades',
+        description: 'Abre el catálogo de Especialidades Médicas y filtra por el buscador.',
+      },
+    ],
+  },
+  {
+    id: 'doctores',
+    name: 'Doctores',
+    spec: 'tests/doctores.spec.ts',
+    description: 'Catálogo de Doctores del módulo de Especialistas (staging).',
+    tags: ['catalogo', 'especialistas', 'smoke'],
+    cases: [
+      {
+        name: 'Ver y buscar doctores',
+        description: 'Abre el catálogo de Doctores y filtra por el buscador.',
+      },
+    ],
+  },
+  {
+    id: 'sedes',
+    name: 'Sedes',
+    spec: 'tests/sedes.spec.ts',
+    description: 'Catálogo de Sedes de Atención del módulo de Especialistas (staging).',
+    tags: ['catalogo', 'especialistas', 'smoke'],
+    cases: [
+      {
+        name: 'Ver y buscar sedes',
+        description: 'Abre el catálogo de Sedes de Atención y filtra por el buscador.',
+      },
+    ],
+  },
 ];
