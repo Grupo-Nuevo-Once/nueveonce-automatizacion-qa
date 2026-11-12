@@ -141,4 +141,19 @@ module.exports = [
       },
     ],
   },
+  {
+    id: 'login-nueve-once',
+    name: 'Login Nueve Once correo',
+    spec: 'tests/login-nueve-once.spec.ts',
+    description:
+      'Login passwordless por correo (enlace mágico) en la app del paciente (app.staging).',
+    tags: ['auth', 'login', 'paciente', 'smoke'],
+    cases: [
+      {
+        name: 'Ingresa por correo con enlace mágico y llega al dashboard',
+        description:
+          'Identifícate por documento, pide el enlace por correo (Turnstile), lee el enlace mágico en Yopmail, lo abre y valida que aterriza en el dashboard con sesión activa.',
+      },
+    ],
+  },
 ];

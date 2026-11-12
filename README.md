@@ -122,6 +122,7 @@ nueveonce-qa-automation/
 | **Especialidades** | `tests/especialidades.spec.ts` | Ver y buscar especialidades |
 | **Doctores** | `tests/doctores.spec.ts` | Ver y buscar doctores |
 | **Sedes** | `tests/sedes.spec.ts` | Ver y buscar sedes |
+| **Login Nueve Once correo** | `tests/login-nueve-once.spec.ts` | Ingresar por correo (enlace mágico) y llegar al dashboard |
 
 ### Agregar una suite nueva
 
@@ -136,6 +137,40 @@ concede, Chrome muestra un diálogo (Permitir/Bloquear) y la automatización se 
 esperando. La config lo concede de antemano
 (`use.permissions: ['local-network-access']` en `playwright.config.ts`) —equivale a pulsar
 **Permitir**— para que cada corrida entre sola, sin diálogos.
+
+## Suite "Login Nueve Once correo" y el Turnstile de Cloudflare
+
+Esta suite es distinta a las de SIGNO: valida el **login passwordless por correo** de la
+**app del paciente** (`app.staging.nueveonce.com`). El flujo es: documento → canal correo →
+**Turnstile de Cloudflare** → se envía un **enlace mágico** al buzón **yopmail** → se abre el
+enlace → dashboard. Sus variables van en `.env` (`APP_STAGING_BASE_URL`, `PATIENT_QA_*`,
+`YOPMAIL_INBOX`).
+
+> 🔴 **El Turnstile bloquea la ejecución automática.** En staging el reto es **interactivo**
+> (checkbox *"Verifique que es un ser humano"*), no el modo *managed* que pasa solo.
+> Cloudflare detecta el navegador automatizado (vía CDP) y no emite el token, **ni siquiera
+> con Chrome real** (`channel: 'chrome'`). Resolver o saltar un CAPTCHA desde la automatización
+> **no es una opción** (es evadir un control anti-bot).
+>
+> **La solución correcta es de staging, no del test:** que el equipo configure en staging un
+> **sitekey de prueba de Turnstile** (claves *dummy* oficiales de Cloudflare que siempre emiten
+> token), detrás de una variable de entorno para que **solo staging** las use. Con eso la suite
+> pasa sola en headless y en CI, sin cambios en el test. Detalle y valores exactos del pedido en
+> [`docs/turnstile-e2e-staging.md`](docs/turnstile-e2e-staging.md).
+>
+> Alternativas equivalentes: bypass por cabecera/IP allowlisteada en el backend, o un endpoint
+> de prueba (solo-staging) que entregue el enlace mágico sin el gate.
+
+**Correrla en local marcando el checkbox a mano** (no sirve para CI, pero valida el resto del
+flujo): amplía la espera del Turnstile para darte tiempo y córrela visible.
+
+```bash
+# Windows PowerShell:  $env:TURNSTILE_WAIT_MS=120000
+TURNSTILE_WAIT_MS=120000 npx playwright test tests/login-nueve-once.spec.ts --headed --workers=1
+```
+
+`TURNSTILE_WAIT_MS` solo amplía la espera (default 30 s); **no** resuelve el reto: lo marca la
+persona. Cuando staging tenga el sitekey de prueba, esta variable deja de hacer falta.
 
 ## Notas sobre selectores
 
