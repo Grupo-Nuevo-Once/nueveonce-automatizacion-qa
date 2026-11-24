@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="es">
+<html lang="es-CO">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -16,8 +16,8 @@
       <div class="brand">
         <span class="brand-dot" aria-hidden="true"></span>
         <div class="brand-text">
-          <h1>QA Agent Platform</h1>
-          <p>Automatización E2E · Nueve Once (SIGNO)</p>
+          <h1 id="projectName">QA Agent Platform</h1>
+          <p id="projectSubtitle">Automatización E2E · Nueve Once (SIGNO)</p>
         </div>
       </div>
       <div class="env">
@@ -27,6 +27,19 @@
     </header>
 
     <main class="container">
+      <section class="statcards" id="statcards">
+        <div class="statcard"><span class="statcard-value" id="statSuites">—</span><span class="statcard-label">suites</span></div>
+        <div class="statcard"><span class="statcard-value" id="statCases">—</span><span class="statcard-label">casos</span></div>
+        <div class="statcard"><span class="statcard-value ok" id="statPassed">—</span><span class="statcard-label">pasaron</span></div>
+        <div class="statcard"><span class="statcard-value bad" id="statFailed">—</span><span class="statcard-label">fallaron</span></div>
+        <div class="statcard"><span class="statcard-value" id="statContext">—</span><span class="statcard-label" id="statContextLabel">entorno</span></div>
+      </section>
+
+      <div id="credsWarning" class="creds-warning" hidden>
+        ⚠ Falta completar <code>QA_USERNAME</code> y <code>QA_PASSWORD</code> en el archivo
+        <code>.env</code> para poder ejecutar las suites.
+      </div>
+
       <section class="toolbar">
         <div class="toolbar-left">
           <h2>SUITES</h2>
@@ -40,6 +53,10 @@
             placeholder="Filtrar suites…"
             autocomplete="off"
           />
+          <label class="switch-visible" title="Ejecutar con el navegador visible (staging bloquea headless)">
+            <input type="checkbox" id="headedToggle" checked />
+            <span>Visible</span>
+          </label>
           <button class="btn btn-ghost" id="refreshBtn" title="Recargar suites">↻ Actualizar</button>
           <button class="btn btn-primary" id="runAllBtn">▶ Ejecutar todo</button>
         </div>
@@ -74,6 +91,7 @@
             <h3 data-name></h3>
             <span class="badge badge-count" data-count></span>
             <span class="badge badge-tag" data-tag hidden></span>
+            <span class="badge badge-planned" data-planned hidden>planeado</span>
           </div>
           <p class="card-desc" data-desc></p>
           <div class="card-meta">
@@ -84,10 +102,11 @@
         </div>
         <div class="card-actions">
           <button class="btn btn-primary btn-sm" data-run>▶ Ejecutar</button>
-          <button class="btn btn-ghost btn-sm" data-run-headed>◉ Ejecutar visible</button>
+          <button class="btn btn-ghost btn-sm" data-run-headed>◉ Visible</button>
           <a class="btn btn-ghost btn-sm" data-report href="/report" target="_blank" rel="noopener">Ver reporte</a>
           <button class="btn btn-ghost btn-sm" data-vscode>VS Code</button>
           <button class="btn btn-ghost btn-sm" data-toggle-cases>Casos ▾</button>
+          <button class="btn btn-add btn-sm" data-add-case>➕ Caso</button>
         </div>
       </article>
     </template>

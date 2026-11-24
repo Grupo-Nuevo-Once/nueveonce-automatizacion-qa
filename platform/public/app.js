@@ -1,11 +1,10 @@
-/* QA Agent Platform — frontend */
+/* QA Agent Platform — Nueve Once (SIGNO) · frontend */
 (() => {
   'use strict';
 
   const $ = (sel, root = document) => root.querySelector(sel);
-  const $$ = (sel, root = document) => Array.from(root.querySelectorAll(sel));
 
-  const state = { suites: [], baseUrl: '', filter: '', pollers: new Map() };
+  const state = { suites: [], meta: null, baseUrl: '', filter: '', pollTimer: null };
 
   // ---------- helpers ----------
   async function api(path, opts) {
@@ -24,13 +23,14 @@
       el.style.transition = 'opacity .3s';
       el.style.opacity = '0';
       setTimeout(() => el.remove(), 300);
-    }, 3200);
+    }, 3600);
   }
 
   function fmtDuration(ms) {
     if (ms == null) return '';
     if (ms < 1000) return `${ms} ms`;
-    return `${(ms / 1000).toFixed(1)} s`;
+    const s = ms / 1000;
+    return s < 60 ? `${s.toFixed(1)} s` : `${Math.floor(s / 60)}m ${Math.round(s % 60)}s`;
   }
 
   function fmtAgo(ts) {
@@ -40,18 +40,47 @@
     const m = Math.round(s / 60);
     if (m < 60) return `hace ${m}m`;
     const h = Math.round(m / 60);
-    return `hace ${h}h`;
+    if (h < 24) return `hace ${h}h`;
+    return new Date(ts).toLocaleDateString('es-CO');
   }
 
   function statusLabel(run) {
     if (!run) return { cls: 'sin', text: 'sin corridas' };
+    const extra = [fmtDuration(run.durationMs), fmtAgo(run.finishedAt)].filter(Boolean).join(' · ');
     const map = {
       running: { cls: 'running', text: 'corriendo…' },
-      passed: { cls: 'passed', text: `pasó · ${fmtDuration(run.durationMs)}` },
-      failed: { cls: 'failed', text: `falló · ${fmtDuration(run.durationMs)}` },
+      passed: { cls: 'passed', text: `✓ pasó · ${extra}` },
+      failed: { cls: 'failed', text: `✗ falló · ${extra}` },
       error: { cls: 'error', text: 'error' },
     };
     return map[run.status] || { cls: 'sin', text: run.status };
+  }
+
+  function escapeHtml(s) {
+    return String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  }
+
+  // ---------- stats ----------
+  function renderStats() {
+    const s = state.suites;
+    const automated = s.filter((x) => !x.planned);
+    const cases = s.reduce((n, x) => n + (x.caseCount || 0), 0);
+    // Pasaron / fallaron: suma de los conteos de la última corrida de cada suite
+    // (cae a 1 por suite si Playwright no dejó conteos en el log).
+    const passed = automated.reduce(
+      (n, x) => n + (x.lastRun?.counts?.passed || (x.lastRun?.status === 'passed' ? 1 : 0)),
+      0,
+    );
+    const failed = automated.reduce(
+      (n, x) => n + (x.lastRun?.counts?.failed || (x.lastRun?.status === 'failed' ? 1 : 0)),
+      0,
+    );
+
+    $('#statSuites').textContent = `${automated.length}/${s.length}`;
+    $('#statCases').textContent = cases;
+    $('#statPassed').textContent = passed;
+    $('#statFailed').textContent = failed;
+    $('#stats').textContent = `${s.length} suite${s.length === 1 ? '' : 's'} · ${cases} casos`;
   }
 
   // ---------- rendering ----------
@@ -59,23 +88,25 @@
     const host = $('#suites');
     host.innerHTML = '';
     const tpl = $('#suiteCard');
+    const q = state.filter.trim().toLowerCase();
     const filtered = state.suites.filter((s) =>
-      (s.name + ' ' + s.spec + ' ' + (s.tags || []).join(' '))
-        .toLowerCase()
-        .includes(state.filter.toLowerCase()),
+      (s.name + ' ' + s.spec + ' ' + (s.tags || []).join(' ')).toLowerCase().includes(q),
     );
 
     if (!filtered.length) {
       host.innerHTML = '<div class="empty">No hay suites que coincidan.</div>';
+      renderStats();
+      return;
     }
 
     for (const suite of filtered) {
       const node = tpl.content.cloneNode(true);
       const card = $('[data-suite]', node);
       card.dataset.id = suite.id;
+      if (suite.planned) card.classList.add('planned');
 
       $('[data-name]', node).textContent = suite.name;
-      $('[data-count]', node).textContent = `${suite.testCount} test${suite.testCount === 1 ? '' : 's'}`;
+      $('[data-count]', node).textContent = `${suite.caseCount} test${suite.caseCount === 1 ? '' : 's'}`;
       $('[data-desc]', node).textContent = suite.description;
       $('[data-spec]', node).textContent = suite.spec;
 
@@ -84,18 +115,19 @@
         tag.textContent = suite.tags[0];
         tag.hidden = false;
       }
+      if (suite.planned) $('[data-planned]', node).hidden = false;
 
-      const st = statusLabel(suite.lastRun);
+      const st = statusLabel(suite.running ? { status: 'running' } : suite.lastRun);
       const status = $('[data-status]', node);
-      status.textContent = suite.lastRun ? st.text : 'sin corridas';
+      status.textContent = st.text;
       status.className = `status ${st.cls}`;
 
-      if (!suite.specExists) {
+      if (suite.planned) {
         $('[data-run]', node).disabled = true;
         $('[data-run-headed]', node).disabled = true;
       }
 
-      // Casos
+      // Casos (del registro): nombre + descripción + correr individual (grep).
       const casesEl = $('[data-cases]', node);
       for (const c of suite.cases || []) {
         const row = document.createElement('div');
@@ -107,15 +139,16 @@
           </div>
           <button class="btn btn-ghost btn-sm" data-run-case>▶ Correr</button>`;
         $('[data-run-case]', row).addEventListener('click', () =>
-          run(suite, { grep: c.name, label: c.name }),
+          run(suite, { headed: $('#headedToggle').checked, grep: c.name, label: c.name }),
         );
         casesEl.appendChild(row);
       }
 
       // Acciones
-      $('[data-run]', node).addEventListener('click', () => run(suite, {}));
+      $('[data-run]', node).addEventListener('click', () => run(suite, { headed: $('#headedToggle').checked }));
       $('[data-run-headed]', node).addEventListener('click', () => run(suite, { headed: true }));
       $('[data-vscode]', node).addEventListener('click', () => openEditor(suite));
+      $('[data-add-case]', node).addEventListener('click', () => addCase(suite));
       $('[data-toggle-cases]', node).addEventListener('click', (e) => {
         casesEl.hidden = !casesEl.hidden;
         e.target.textContent = casesEl.hidden ? 'Casos ▾' : 'Casos ▴';
@@ -124,14 +157,26 @@
       host.appendChild(node);
     }
 
-    $('#stats').textContent = `${state.suites.length} suite${state.suites.length === 1 ? '' : 's'} · ${state.suites.reduce((a, s) => a + s.testCount, 0)} casos`;
+    renderStats();
   }
 
-  function escapeHtml(s) {
-    return String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  // ---------- meta ----------
+  async function loadMeta() {
+    try {
+      state.meta = await api('/api/meta');
+      $('#projectName').textContent = state.meta.name;
+      $('#projectSubtitle').textContent = state.meta.subtitle;
+      $('#envBadge').textContent = state.meta.envLabel;
+      document.title = `${state.meta.name} · Nueve Once`;
+      $('#statContext').textContent = state.meta.contextValue;
+      $('#statContextLabel').textContent = state.meta.contextLabel;
+      $('#credsWarning').hidden = !!state.meta.credsReady;
+    } catch (e) {
+      /* la meta es opcional para el render de suites */
+    }
   }
 
-  // ---------- actions ----------
+  // ---------- suites ----------
   async function load() {
     try {
       const data = await api('/api/suites');
@@ -140,58 +185,78 @@
       $('#targetLink').textContent = data.baseUrl;
       $('#targetLink').href = data.baseUrl;
       render();
+      if (data.activeRunId) follow(data.activeRunId);
     } catch (e) {
       toast('No se pudieron cargar las suites: ' + e.message, 'err');
     }
   }
 
+  // ---------- correr ----------
   async function run(suite, { headed = false, grep = null, label = null } = {}) {
     try {
-      openDrawer(suite, headed, label);
+      openDrawer(label ? `${suite.name} · ${label}` : suite.name);
       const { id } = await api('/api/run', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ suiteId: suite.id, headed, grep }),
       });
       toast(`Ejecutando ${label || suite.name}${headed ? ' (visible)' : ''}…`);
-      poll(id, suite);
+      follow(id);
     } catch (e) {
       toast('No se pudo iniciar: ' + e.message, 'err');
       setDrawerStatus('error');
     }
   }
 
-  function poll(runId, suite) {
-    stopPoll(suite.id);
+  async function runAll() {
+    const headed = $('#headedToggle').checked;
+    try {
+      openDrawer('Todas las suites');
+      const { id } = await api('/api/run-all', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ headed }),
+      });
+      toast(`Ejecutando todas las suites${headed ? ' (visible)' : ''}…`);
+      follow(id);
+    } catch (e) {
+      toast('No se pudo iniciar: ' + e.message, 'err');
+      setDrawerStatus('error');
+    }
+  }
+
+  function follow(runId) {
+    clearInterval(state.pollTimer);
     const tick = async () => {
       try {
         const r = await api(`/api/runs/${runId}`);
-        $('#console').textContent = r.output || 'Sin salida todavía…';
-        $('#console').scrollTop = $('#console').scrollHeight;
+        const consoleEl = $('#console');
+        const atBottom = consoleEl.scrollTop + consoleEl.clientHeight >= consoleEl.scrollHeight - 30;
+        consoleEl.textContent = r.output || 'Sin salida todavía…';
+        if (atBottom) consoleEl.scrollTop = consoleEl.scrollHeight;
+        $('#drawerSuite').textContent = r.label || 'Corrida';
+        const counts = r.counts ? ` · ${r.counts.passed}✓ ${r.counts.failed}✗` : '';
         $('#drawerMeta').textContent =
-          `${fmtDuration(r.durationMs)}${r.headed ? ' · visible' : ''}${r.grep ? ' · ' + r.grep : ''}`;
+          `${fmtDuration(r.durationMs)}${r.headed ? ' · visible' : ''}${r.grep ? ' · ' + r.grep : ''}${counts}`;
         setDrawerStatus(r.status);
 
-        if (r.status === 'running') return;
+        if (r.status === 'running' || r.report === 'generating') return;
 
-        stopPoll(suite.id);
-        suite.lastRun = { status: r.status, durationMs: r.durationMs, finishedAt: r.finishedAt, headed: r.headed };
-        render();
-        if (r.status === 'passed') toast(`✓ ${suite.name}: pasó`, 'ok');
-        else toast(`✕ ${suite.name}: ${r.status}`, 'err');
+        clearInterval(state.pollTimer);
+        if (r.status === 'passed') toast('✓ Corrida completada', 'ok');
+        else toast(`✗ La corrida ${r.status === 'failed' ? 'falló' : r.status}`, 'err');
+        if (r.report === 'ready') toast('Reporte Allure generado', 'ok');
+        else if (r.report === 'error') toast('No se pudo generar el reporte Allure (¿Java?)', 'err');
+        load();
+        loadMeta();
       } catch (e) {
-        stopPoll(suite.id);
+        clearInterval(state.pollTimer);
         setDrawerStatus('error');
+        toast(e.message, 'err');
       }
     };
-    const h = setInterval(tick, 1000);
-    state.pollers.set(suite.id, h);
     tick();
-  }
-
-  function stopPoll(suiteId) {
-    const h = state.pollers.get(suiteId);
-    if (h) { clearInterval(h); state.pollers.delete(suiteId); }
+    state.pollTimer = setInterval(tick, 1200);
   }
 
   async function openEditor(suite) {
@@ -207,17 +272,31 @@
     }
   }
 
-  async function runAll() {
-    for (const s of state.suites) {
-      if (s.specExists) await run(s, {});
+  async function addCase(suite) {
+    const name = prompt(
+      `Nuevo caso de prueba para «${suite.name}»:\n\n` +
+        'Se agrega como esqueleto (test.fixme) en el .spec para que lo implementes.',
+    );
+    if (!name || !name.trim()) return;
+    try {
+      const r = await api(`/api/suites/${suite.id}/cases`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name: name.trim() }),
+      });
+      toast(r.created ? `Suite iniciada con el caso en ${r.file}` : `Caso agregado en ${r.file}`, 'ok');
+      load();
+    } catch (e) {
+      toast('No se pudo agregar el caso: ' + e.message, 'err');
     }
   }
 
   // ---------- drawer ----------
-  function openDrawer(suite, headed, label) {
+  function openDrawer(title) {
     $('#drawer').classList.add('open');
     $('#drawer').setAttribute('aria-hidden', 'false');
-    $('#drawerSuite').textContent = label ? `${suite.name} · ${label}` : suite.name;
+    $('#drawerSuite').textContent = title;
+    $('#drawerMeta').textContent = '';
     $('#console').textContent = 'Iniciando corrida…';
     setDrawerStatus('running');
   }
@@ -230,8 +309,8 @@
     dot.className = `dot ${status}`;
   }
 
-  // ---------- events ----------
-  $('#refreshBtn').addEventListener('click', load);
+  // ---------- eventos ----------
+  $('#refreshBtn').addEventListener('click', () => { load(); loadMeta(); });
   $('#runAllBtn').addEventListener('click', runAll);
   $('#drawerClose').addEventListener('click', () => {
     $('#drawer').classList.remove('open');
@@ -239,5 +318,9 @@
   });
   $('#search').addEventListener('input', (e) => { state.filter = e.target.value; render(); });
 
-  load();
+  // ---------- init ----------
+  (async function init() {
+    await loadMeta();
+    await load();
+  })();
 })();

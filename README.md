@@ -123,6 +123,7 @@ nueveonce-qa-automation/
 | **Doctores** | `tests/doctores.spec.ts` | Ver y buscar doctores |
 | **Sedes** | `tests/sedes.spec.ts` | Ver y buscar sedes |
 | **Login Nueve Once correo** | `tests/login-nueve-once.spec.ts` | Ingresar por correo (enlace mágico) y llegar al dashboard |
+| **Sesión del paciente** | `tests/sesion-paciente.spec.ts` | Reusar la sesión guardada y entrar directo al dashboard |
 
 ### Agregar una suite nueva
 
@@ -138,39 +139,88 @@ esperando. La config lo concede de antemano
 (`use.permissions: ['local-network-access']` en `playwright.config.ts`) —equivale a pulsar
 **Permitir**— para que cada corrida entre sola, sin diálogos.
 
-## Suite "Login Nueve Once correo" y el Turnstile de Cloudflare
+## Suite "Login Nueve Once correo" (app del paciente, enlace mágico)
 
 Esta suite es distinta a las de SIGNO: valida el **login passwordless por correo** de la
 **app del paciente** (`app.staging.nueveonce.com`). El flujo es: documento → canal correo →
-**Turnstile de Cloudflare** → se envía un **enlace mágico** al buzón **yopmail** → se abre el
-enlace → dashboard. Sus variables van en `.env` (`APP_STAGING_BASE_URL`, `PATIENT_QA_*`,
-`YOPMAIL_INBOX`).
+**Turnstile de Cloudflare** → se envía un **enlace mágico** al correo registrado → se lee el
+enlace **por API** → se abre → dashboard. Variables en `.env`: `APP_STAGING_BASE_URL`,
+`PATIENT_QA_DOC_TYPE`, `PATIENT_QA_DOC_NUMBER`, `PATIENT_QA_EMAIL`, `MAIL_API_PROVIDER`,
+`MAIL_API_KEY`.
 
-> 🔴 **El Turnstile bloquea la ejecución automática.** En staging el reto es **interactivo**
-> (checkbox *"Verifique que es un ser humano"*), no el modo *managed* que pasa solo.
-> Cloudflare detecta el navegador automatizado (vía CDP) y no emite el token, **ni siquiera
-> con Chrome real** (`channel: 'chrome'`). Resolver o saltar un CAPTCHA desde la automatización
-> **no es una opción** (es evadir un control anti-bot).
->
-> **La solución correcta es de staging, no del test:** que el equipo configure en staging un
-> **sitekey de prueba de Turnstile** (claves *dummy* oficiales de Cloudflare que siempre emiten
-> token), detrás de una variable de entorno para que **solo staging** las use. Con eso la suite
-> pasa sola en headless y en CI, sin cambios en el test. Detalle y valores exactos del pedido en
-> [`docs/turnstile-e2e-staging.md`](docs/turnstile-e2e-staging.md).
->
-> Alternativas equivalentes: bypass por cabecera/IP allowlisteada en el backend, o un endpoint
-> de prueba (solo-staging) que entregue el enlace mágico sin el gate.
+### 1) Turnstile de la app — resuelto en staging
 
-**Correrla en local marcando el checkbox a mano** (no sirve para CI, pero valida el resto del
-flujo): amplía la espera del Turnstile para darte tiempo y córrela visible.
+En staging el reto es **interactivo** y Cloudflare no emite token a un navegador automatizado;
+resolver o saltar un CAPTCHA desde el test **no es opción**. La solución fue de staging: servir
+un **sitekey de prueba de Turnstile** (claves *dummy* oficiales que siempre emiten token),
+detrás de variable para que **solo staging** las use. Con eso la app resuelve el Turnstile sola
+y envía el enlace, sin cambios en el test. Detalle del pedido en
+[`docs/turnstile-e2e-staging.md`](docs/turnstile-e2e-staging.md).
+
+> Para correr en local marcando el checkbox a mano (valida el resto del flujo), amplía la
+> espera con `TURNSTILE_WAIT_MS` (PowerShell: `$env:TURNSTILE_WAIT_MS=120000`). Solo amplía la
+> espera (default 30 s); el reto lo marca la persona. Con el sitekey de prueba ya no hace falta.
+
+### 2) Lectura del correo — por API, no por Yopmail
+
+> 🔴 **Yopmail dejó de servir para automatización:** ahora pone su propio reto interactivo de
+> Cloudflare frente a la bandeja, que bloquea la lectura automática del correo.
+
+Por eso el enlace mágico se lee **sin navegador**, eligiendo proveedor con `MAIL_API_PROVIDER`:
+
+- **`mailsac`** (default): API REST de [Mailsac](https://mailsac.com) (plan gratis). Solo pide
+  `MAIL_API_KEY`. Determinista, sin filtro de spam. Implementación en
+  `tests/support/mail/mailbox-api.ts`.
+- **`gmail`**: una cuenta de Gmail por **IMAP**. Pide **2FA activo**, **IMAP habilitado** y un
+  **App Password** de 16 caracteres (no la contraseña normal) en `GMAIL_APP_PASSWORD`. Es un
+  correo real, pero puede filtrar spam. Implementación en `tests/support/mail/gmail-imap.ts`.
+
+El selector por proveedor está en `tests/support/mail/read-magic-link.ts`. El viejo
+`tests/support/mail/yopmail.ts` queda como referencia histórica; la suite ya no lo usa.
+
+> ⚠️ **Prerrequisito de datos (staging):** el enlace llega al correo **registrado para la
+> cédula** de la cuenta QA. Para leerlo por API, esa cuenta debe tener registrado un correo del
+> proveedor (p.ej. `automatizacionqa1@mailsac.com`), **no** el de Yopmail. Es un cambio de datos
+> en staging, no en el test. Pon ese mismo correo en `PATIENT_QA_EMAIL` y tu API key de Mailsac
+> en `MAIL_API_KEY` (solo en `.env` local, nunca en git).
 
 ```bash
-# Windows PowerShell:  $env:TURNSTILE_WAIT_MS=120000
-TURNSTILE_WAIT_MS=120000 npx playwright test tests/login-nueve-once.spec.ts --headed --workers=1
+# Con PATIENT_QA_EMAIL (mailsac) y MAIL_API_KEY en .env:
+npx playwright test tests/login-nueve-once.spec.ts --headed --workers=1
 ```
 
-`TURNSTILE_WAIT_MS` solo amplía la espera (default 30 s); **no** resuelve el reto: lo marca la
-persona. Cuando staging tenga el sitekey de prueba, esta variable deja de hacer falta.
+Esta suite tiene su propio `test.setTimeout(180_000)` (el flujo de enlace mágico no cabe en el
+timeout global de 60 s de las suites de SIGNO).
+
+## Sesión guardada (perfil persistente) — suite "Sesión del paciente"
+
+Alternativa para **no repetir el login por correo en cada corrida**: iniciar sesión **una vez a
+mano** y reutilizar esa sesión. La suite `tests/sesion-paciente.spec.ts` entra ya logueada y
+valida el dashboard, sin tocar correo ni Turnstile.
+
+1. **Crea/renueva la sesión (una vez):**
+   ```bash
+   node scripts/login-persistente.js
+   ```
+   Abre un **Chrome real** con perfil persistente. Completa el login del paciente (documento →
+   correo → Turnstile) y pega el enlace mágico (lo lees en tu Gmail) hasta ver el dashboard.
+   **Cierra la ventana**: la sesión queda en `tests/.auth/patient-profile` (ignorado por git).
+
+2. **Corre la suite** (reutiliza el perfil, entra logueada):
+   ```bash
+   npx playwright test tests/sesion-paciente.spec.ts
+   ```
+
+Detalles importantes:
+
+- 🔴 **Siempre Chrome real** (`channel: 'chrome'`). El perfil se crea con Chrome; abrirlo con el
+  Chromium de Playwright dispara la **protección de downgrade** de Chrome y **resetea el perfil**
+  (se pierde la sesión). Por eso ni los scripts ni el fixture
+  (`tests/support/fixtures/sesion-paciente.ts`) tienen fallback a Chromium.
+- La sesión de Supabase **caduca**; cuando la suite empiece a caer en `/login`, vuelve a correr
+  `login-persistente.js`. Puedes revisar el estado con `node scripts/verificar-sesion.js`.
+- **No reemplaza** la prueba de login real (`login-nueve-once.spec.ts`): esa valida el flujo
+  completo de enlace mágico; "Sesión del paciente" solo valida que, ya logueada, el app abre bien.
 
 ## Notas sobre selectores
 

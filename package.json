@@ -32,7 +32,10 @@
     "typescript": "^5.7.3"
   },
   "dependencies": {
+    "@types/mailparser": "^3.9.0",
     "dotenv": "^16.4.7",
-    "express": "^4.21.2"
+    "express": "^4.21.2",
+    "imapflow": "^2.12.1",
+    "mailparser": "^3.14.5"
   }
 }

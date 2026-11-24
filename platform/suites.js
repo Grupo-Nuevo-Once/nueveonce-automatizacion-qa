@@ -152,7 +152,22 @@ module.exports = [
       {
         name: 'Ingresa por correo con enlace mágico y llega al dashboard',
         description:
-          'Identifícate por documento, pide el enlace por correo (Turnstile), lee el enlace mágico en Yopmail, lo abre y valida que aterriza en el dashboard con sesión activa.',
+          'Identifícate por documento, pide el enlace por correo (Turnstile), lee el enlace mágico por API (Mailsac/Gmail), lo abre y valida que aterriza en el dashboard con sesión activa.',
+      },
+    ],
+  },
+  {
+    id: 'sesion-paciente',
+    name: 'Sesión del paciente',
+    spec: 'tests/sesion-paciente.spec.ts',
+    description:
+      'Reutiliza la sesión guardada (perfil persistente) y verifica que entra directo al dashboard, sin login por correo.',
+    tags: ['auth', 'paciente', 'sesion', 'smoke'],
+    cases: [
+      {
+        name: 'Entra ya logueada y ve el dashboard',
+        description:
+          'Abre la app del paciente con el perfil persistente ya autenticado y valida que aterriza en el dashboard ("Hola, ..."), no en /login.',
       },
     ],
   },
