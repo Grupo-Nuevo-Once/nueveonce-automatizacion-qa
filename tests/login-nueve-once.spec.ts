@@ -22,6 +22,14 @@ const DOC_NUMBER = process.env.PATIENT_QA_DOC_NUMBER ?? '7079765';
 const EMAIL = process.env.PATIENT_QA_EMAIL ?? 'automatizacionqa1@mailsac.com';
 
 test.describe('Login Nueve Once — app del paciente', () => {
+  // Se omite salvo RUN_LOGIN_EMAIL=1: necesita un buzón legible (MAIL_API_KEY de Mailsac o
+  // GMAIL_APP_PASSWORD) y que la cuenta QA tenga ese correo registrado en staging. Así no
+  // rompe "Ejecutar todo" mientras no haya buzón (ni siquiera abre el navegador).
+  test.skip(
+    process.env.RUN_LOGIN_EMAIL !== '1',
+    'Requiere buzón de correo configurado. Corre con RUN_LOGIN_EMAIL=1.',
+  );
+
   test('happy path: ingresa por correo con enlace mágico y llega al dashboard', async ({
     page,
   }) => {

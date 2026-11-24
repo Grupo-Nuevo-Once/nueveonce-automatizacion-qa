@@ -184,9 +184,14 @@ El selector por proveedor está en `tests/support/mail/read-magic-link.ts`. El v
 > en staging, no en el test. Pon ese mismo correo en `PATIENT_QA_EMAIL` y tu API key de Mailsac
 > en `MAIL_API_KEY` (solo en `.env` local, nunca en git).
 
+> 🟡 **Se omite por defecto.** Para no romper "Ejecutar todo" mientras no haya buzón, la suite
+> se **salta (skip)** salvo que pongas `RUN_LOGIN_EMAIL=1`. Cuando tengas el buzón listo
+> (`MAIL_API_KEY` de Mailsac o `GMAIL_APP_PASSWORD`), actívala con esa variable.
+
 ```bash
-# Con PATIENT_QA_EMAIL (mailsac) y MAIL_API_KEY en .env:
-npx playwright test tests/login-nueve-once.spec.ts --headed --workers=1
+# Requiere buzón configurado en .env. RUN_LOGIN_EMAIL=1 la habilita (si no, se omite).
+# PowerShell:  $env:RUN_LOGIN_EMAIL=1
+RUN_LOGIN_EMAIL=1 npx playwright test tests/login-nueve-once.spec.ts --headed --workers=1
 ```
 
 Esta suite tiene su propio `test.setTimeout(180_000)` (el flujo de enlace mágico no cabe en el

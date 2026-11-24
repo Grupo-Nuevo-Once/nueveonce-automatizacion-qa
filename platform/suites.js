@@ -146,7 +146,7 @@ module.exports = [
     name: 'Login Nueve Once correo',
     spec: 'tests/login-nueve-once.spec.ts',
     description:
-      'Login passwordless por correo (enlace mágico) en la app del paciente (app.staging).',
+      'Login passwordless por correo (enlace mágico) en la app del paciente (app.staging). Se omite salvo RUN_LOGIN_EMAIL=1 (requiere buzón legible).',
     tags: ['auth', 'login', 'paciente', 'smoke'],
     cases: [
       {
