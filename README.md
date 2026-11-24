@@ -161,41 +161,42 @@ y envía el enlace, sin cambios en el test. Detalle del pedido en
 > espera con `TURNSTILE_WAIT_MS` (PowerShell: `$env:TURNSTILE_WAIT_MS=120000`). Solo amplía la
 > espera (default 30 s); el reto lo marca la persona. Con el sitekey de prueba ya no hace falta.
 
-### 2) Lectura del correo — por API, no por Yopmail
+### 2) Lectura del correo — clic en "Ingresar al portal" desde Gmail
 
-> 🔴 **Yopmail dejó de servir para automatización:** ahora pone su propio reto interactivo de
-> Cloudflare frente a la bandeja, que bloquea la lectura automática del correo.
+> 🔴 Dos caminos quedaron cerrados: **Yopmail** pone un reto de Cloudflare frente a la bandeja, y
+> el **login automático de Gmail** Google lo bloquea (detecta el navegador automatizado). Por eso
+> el test **no escribe la contraseña** de Gmail.
 
-Por eso el enlace mágico se lee **sin navegador**, eligiendo proveedor con `MAIL_API_PROVIDER`:
+**Enfoque por defecto — sesión de Gmail guardada.** Inicias sesión en Gmail **una vez a mano** en
+un perfil persistente; el test reutiliza esa sesión, abre el correo **nuevo** (no leído) de Nueve
+Once y da clic en **"Ingresar al portal"** → dashboard. Archivos:
+`tests/support/fixtures/gmail-session.ts` y `tests/support/mail/gmail-web.ts`.
 
-- **`mailsac`** (default): API REST de [Mailsac](https://mailsac.com) (plan gratis). Solo pide
-  `MAIL_API_KEY`. Determinista, sin filtro de spam. Implementación en
-  `tests/support/mail/mailbox-api.ts`.
-- **`gmail`**: una cuenta de Gmail por **IMAP**. Pide **2FA activo**, **IMAP habilitado** y un
-  **App Password** de 16 caracteres (no la contraseña normal) en `GMAIL_APP_PASSWORD`. Es un
-  correo real, pero puede filtrar spam. Implementación en `tests/support/mail/gmail-imap.ts`.
+1. **Guarda la sesión de Gmail (una vez):**
+   ```bash
+   node scripts/login-gmail.js
+   ```
+   Abre Chrome real; inicia sesión en la cuenta QA de Gmail a mano y cierra la ventana. La sesión
+   queda en `tests/.auth/gmail-profile` (ignorado por git). Si Google dice "este navegador no es
+   seguro", usa la alternativa por API (más abajo).
 
-El selector por proveedor está en `tests/support/mail/read-magic-link.ts`. El viejo
-`tests/support/mail/yopmail.ts` queda como referencia histórica; la suite ya no lo usa.
+2. **Corre la suite:**
+   ```bash
+   npx playwright test tests/login-nueve-once.spec.ts
+   ```
 
-> ⚠️ **Prerrequisito de datos (staging):** el enlace llega al correo **registrado para la
-> cédula** de la cuenta QA. Para leerlo por API, esa cuenta debe tener registrado un correo del
-> proveedor (p.ej. `automatizacionqa1@mailsac.com`), **no** el de Yopmail. Es un cambio de datos
-> en staging, no en el test. Pon ese mismo correo en `PATIENT_QA_EMAIL` y tu API key de Mailsac
-> en `MAIL_API_KEY` (solo en `.env` local, nunca en git).
+> 🟡 **Se omite por defecto** si no existe la sesión de Gmail (`tests/.auth/gmail-profile`), para
+> no romper "Ejecutar todo". El **Paso 0** limpia la sesión de Nueve Once que el perfil pueda
+> traer (solo el `localStorage` del app, no el de Gmail), así siempre prueba el login desde cero.
 
-> 🟡 **Se omite por defecto.** Para no romper "Ejecutar todo" mientras no haya buzón, la suite
-> se **salta (skip)** salvo que pongas `RUN_LOGIN_EMAIL=1`. Cuando tengas el buzón listo
-> (`MAIL_API_KEY` de Mailsac o `GMAIL_APP_PASSWORD`), actívala con esa variable.
+**Alternativa — lectura por API (para CI / headless, sin login a mano).**
+`tests/support/mail/read-magic-link.ts` lee el enlace por API con `MAIL_API_PROVIDER`: `mailsac`
+(REST, `MAIL_API_KEY`) o `gmail` (IMAP con `GMAIL_APP_PASSWORD`; requiere 2FA + App Password +
+IMAP). Necesita que la cuenta QA tenga ese correo registrado en staging. El viejo
+`tests/support/mail/yopmail.ts` queda como referencia histórica.
 
-```bash
-# Requiere buzón configurado en .env. RUN_LOGIN_EMAIL=1 la habilita (si no, se omite).
-# PowerShell:  $env:RUN_LOGIN_EMAIL=1
-RUN_LOGIN_EMAIL=1 npx playwright test tests/login-nueve-once.spec.ts --headed --workers=1
-```
-
-Esta suite tiene su propio `test.setTimeout(180_000)` (el flujo de enlace mágico no cabe en el
-timeout global de 60 s de las suites de SIGNO).
+Esta suite tiene su propio `test.setTimeout(180_000)` (el flujo no cabe en el timeout global de
+60 s de las suites de SIGNO).
 
 ## Sesión guardada (perfil persistente) — suite "Sesión del paciente"
 

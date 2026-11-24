@@ -146,13 +146,13 @@ module.exports = [
     name: 'Login Nueve Once correo',
     spec: 'tests/login-nueve-once.spec.ts',
     description:
-      'Login passwordless por correo (enlace mágico) en la app del paciente (app.staging). Se omite salvo RUN_LOGIN_EMAIL=1 (requiere buzón legible).',
+      'Login passwordless por correo (enlace mágico) en la app del paciente: envía el enlace, lo abre en Gmail (sesión guardada) y da clic en "Ingresar al portal". Se omite si falta la sesión de Gmail (scripts/login-gmail.js).',
     tags: ['auth', 'login', 'paciente', 'smoke'],
     cases: [
       {
-        name: 'Ingresa por correo con enlace mágico y llega al dashboard',
+        name: 'Envía el enlace, lo abre en Gmail y clic "Ingresar al portal" → dashboard',
         description:
-          'Identifícate por documento, pide el enlace por correo (Turnstile), lee el enlace mágico por API (Mailsac/Gmail), lo abre y valida que aterriza en el dashboard con sesión activa.',
+          'Identifícate por documento, pide el enlace por correo (Turnstile), abre Gmail con sesión guardada, entra al correo nuevo de Nueve Once y da clic en "Ingresar al portal"; valida que aterriza en el dashboard con sesión activa.',
       },
     ],
   },

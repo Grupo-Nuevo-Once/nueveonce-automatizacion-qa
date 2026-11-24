@@ -1,44 +1,62 @@
-import { test, expect } from '@playwright/test';
+import { test, expect, gmailProfileExists } from './support/fixtures/gmail-session';
 import { LoginNueveOncePage, type DocType } from './support/pages/login-nueve-once.page';
-import { readMagicLink } from './support/mail/read-magic-link';
+import { openPortalFromGmail } from './support/mail/gmail-web';
 
 /**
- * Suite: Login Nueve Once (app del paciente)
- * Happy path del login passwordless por correo (enlace mágico).
+ * Suite: Login Nueve Once (app del paciente) — vía sesión de Gmail
  *
- * Cuenta de prueba: AUTOPRUEBAS QA — Cédula Venezolano (V) 7079765
- * Buzón: el correo registrado para esa cédula en staging. El enlace mágico se lee
- * por API (Mailsac), no por web: Yopmail dejó de servir para automatización cuando
- * puso un reto interactivo de Cloudflare frente a la bandeja.
+ * Happy path del login passwordless por correo (enlace mágico), leyendo el correo en
+ * GMAIL con una sesión guardada. El test:
+ *   1. Identifícate por documento.
+ *   2. Canal correo -> Turnstile -> "Enviar enlace".
+ *   3. Confirmación de envío.
+ *   4. Abre Gmail (ya logueado vía perfil persistente), entra al correo NUEVO de Nueve
+ *      Once y da clic en "Ingresar al portal".
+ *   5. En la pestaña del portal que se abre, valida el dashboard.
  *
- * Datos por variables de entorno (ver .env.example). PATIENT_QA_EMAIL debe coincidir
- * con el correo que la cuenta QA tiene registrado en staging (dominio del proveedor
- * de API, p.ej. mailsac.com), y MAIL_API_KEY va solo en el .env local.
+ * Prerrequisito: la sesión de Gmail de la cuenta QA guardada una vez con
+ *   node scripts/login-gmail.js
+ * (no se automatiza el login de Gmail: Google bloquea el navegador automatizado).
+ * Si no está, la suite se omite para no romper "Ejecutar todo".
+ *
+ * Cuenta de prueba: AUTOPRUEBAS QA — Cédula Venezolano (V) 7079765.
  */
 
 const BASE_URL = process.env.APP_STAGING_BASE_URL ?? 'https://app.staging.nueveonce.com';
 const DOC_TYPE = (process.env.PATIENT_QA_DOC_TYPE ?? 'V') as DocType;
 const DOC_NUMBER = process.env.PATIENT_QA_DOC_NUMBER ?? '7079765';
-const EMAIL = process.env.PATIENT_QA_EMAIL ?? 'automatizacionqa1@mailsac.com';
 
-test.describe('Login Nueve Once — app del paciente', () => {
-  // Se omite salvo RUN_LOGIN_EMAIL=1: necesita un buzón legible (MAIL_API_KEY de Mailsac o
-  // GMAIL_APP_PASSWORD) y que la cuenta QA tenga ese correo registrado en staging. Así no
-  // rompe "Ejecutar todo" mientras no haya buzón (ni siquiera abre el navegador).
+test.describe('Login Nueve Once — app del paciente (vía Gmail)', () => {
+  // Se omite si no hay sesión de Gmail guardada (así no rompe "Ejecutar todo").
   test.skip(
-    process.env.RUN_LOGIN_EMAIL !== '1',
-    'Requiere buzón de correo configurado. Corre con RUN_LOGIN_EMAIL=1.',
+    !gmailProfileExists,
+    'Falta la sesión de Gmail. Córrela una vez: node scripts/login-gmail.js',
   );
 
-  test('happy path: ingresa por correo con enlace mágico y llega al dashboard', async ({
+  test('envía el enlace, abre el correo en Gmail y clic "Ingresar al portal" → dashboard', async ({
     page,
+    context,
   }) => {
-    // El flujo de enlace mágico es largo: Turnstile + envío + espera/lectura del
-    // correo por API. Timeout propio (sin tocar el de 60 s de las suites de SIGNO).
     test.setTimeout(180_000);
 
     const login = new LoginNueveOncePage(page, BASE_URL);
-    let sentAt = new Date();
+
+    await test.step('Paso 0 — Cerrar sesión previa de Nueve Once (el perfil comparte con Gmail)', async () => {
+      // El perfil de Gmail puede traer una sesión de Nueve Once ya iniciada; la limpiamos
+      // (solo el localStorage del origen del app, NO el de Gmail) para probar el login real.
+      await page.goto(`${BASE_URL}/`, { waitUntil: 'domcontentloaded' }).catch(() => {});
+      await page
+        .evaluate(() => {
+          try {
+            localStorage.clear();
+            sessionStorage.clear();
+          } catch {
+            /* ignore */
+          }
+        })
+        .catch(() => {});
+      await context.clearCookies({ domain: 'app.staging.nueveonce.com' }).catch(() => {});
+    });
 
     await test.step('Paso 1 — Identifícate (documento)', async () => {
       await login.goto();
@@ -49,7 +67,6 @@ test.describe('Login Nueve Once — app del paciente', () => {
     await test.step('Paso 2 — Verifica tu identidad (canal correo + Turnstile)', async () => {
       await login.chooseEmailChannel();
       await login.waitForTurnstile();
-      sentAt = new Date(); // marca para no leer enlaces mágicos de corridas anteriores
       await login.sendMagicLink();
     });
 
@@ -57,21 +74,20 @@ test.describe('Login Nueve Once — app del paciente', () => {
       await expect(login.linkSentHeading).toBeVisible();
     });
 
-    const magicLink = await test.step('Paso 4 — Leer el enlace mágico del correo', async () => {
-      const link = await readMagicLink(EMAIL, sentAt);
-      expect(link, 'Se esperaba un enlace de acceso en el buzón').toBeTruthy();
-      return link;
+    const portal = await test.step('Paso 4 — Abrir Gmail y clic "Ingresar al portal"', async () => {
+      return openPortalFromGmail(context);
     });
 
-    await test.step('Paso 5 — Abrir el enlace y validar el dashboard', async () => {
-      await login.openMagicLink(magicLink);
-
-      // Aserciones del happy path:
-      await expect(login.dashboardGreeting).toBeVisible();
-      expect(new URL(page.url()).pathname, 'Debe aterrizar en la raíz, no en /login').toBe('/');
-      expect(await login.hasActiveSession(), 'Se esperaba sesión de Supabase en localStorage').toBe(
-        true,
+    await test.step('Paso 5 — Validar el dashboard en la pestaña del portal', async () => {
+      const portalPage = new LoginNueveOncePage(portal, BASE_URL);
+      await expect(portalPage.dashboardGreeting).toBeVisible({ timeout: 30_000 });
+      expect(new URL(portal.url()).pathname, 'Debe aterrizar logueado, no en /login').not.toContain(
+        '/login',
       );
+      expect(
+        await portalPage.hasActiveSession(),
+        'Se esperaba sesión de Supabase en localStorage',
+      ).toBe(true);
     });
   });
 });
