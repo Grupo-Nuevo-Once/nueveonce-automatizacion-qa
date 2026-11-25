@@ -99,9 +99,13 @@ export class CitasEspecialistasPage {
     await this.page.getByText(patron).first().click();
   }
 
-  /** Verifica que el paciente queda cubierto por su plan (se agenda como afiliado). */
-  async expectCubiertoPorPlan(): Promise<void> {
-    await expect(this.page.getByText(/cubierto por su plan/i)).toBeVisible();
+  /**
+   * SIGNO ahora exige elegir una póliza antes de continuar. Selecciona por nombre
+   * (default: GRUPO NUEVE ONCE). Las pólizas "Sin cobertura" vienen deshabilitadas.
+   */
+  async seleccionarPoliza(nombrePoliza = 'GRUPO NUEVE ONCE'): Promise<void> {
+    const patron = new RegExp(nombrePoliza.replace(/\s+/g, '\\s+'), 'i');
+    await this.page.getByRole('radio', { name: patron }).first().click();
   }
 
   /** Pasa al paso de horario. */
