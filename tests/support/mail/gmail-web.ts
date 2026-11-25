@@ -7,36 +7,49 @@ import { type BrowserContext, type Page } from '@playwright/test';
  */
 export async function cleanNueveOnceEmails(
   context: BrowserContext,
-  opts: { subjectIncludes?: string; maxThreads?: number } = {},
+  opts: { subjectIncludes?: string; maxRounds?: number } = {},
 ): Promise<number> {
   const subjectIncludes = opts.subjectIncludes ?? 'enlace de acceso';
-  const maxThreads = opts.maxThreads ?? 8;
+  const maxRounds = opts.maxRounds ?? 6;
   const searchUrl =
     'https://mail.google.com/mail/u/0/#search/' + encodeURIComponent(`"${subjectIncludes}"`);
 
   const gmail = await context.newPage();
-  let deleted = 0;
+  let total = 0;
   try {
-    for (let i = 0; i < maxThreads; i++) {
+    for (let round = 0; round < maxRounds; round++) {
       await gmail.goto(searchUrl, { waitUntil: 'domcontentloaded' }).catch(() => {});
-      await gmail.waitForTimeout(2000);
+      await gmail.waitForTimeout(2500);
 
-      const row = gmail.locator('tr.zA').first();
-      if ((await row.count()) === 0) break; // ya no quedan
+      const rows = await gmail.locator('tr.zA').count();
+      if (rows === 0) break; // buzón ya limpio
 
-      await row.click().catch(() => {});
-      await gmail.waitForTimeout(1500);
+      // Seleccionar TODO de una vez (checkbox maestro), en vez de borrar de a uno.
+      const selectAll = gmail.locator('[aria-label="Seleccionar"]').first();
+      if ((await selectAll.count()) === 0) break;
+      await selectAll.click().catch(() => {});
+      await gmail.waitForTimeout(1200);
 
-      const del = gmail.getByRole('button', { name: 'Borrar' }).first();
+      // Si Gmail ofrece "Seleccionar todas las conversaciones que coinciden…", úsalo.
+      const matchAll = gmail
+        .getByText(/Seleccionar (las\s+\d+|todas).*(conversaciones|coinciden)/i)
+        .first();
+      if (await matchAll.count()) {
+        await matchAll.click().catch(() => {});
+        await gmail.waitForTimeout(800);
+      }
+
+      // Botón "Borrar" (exacto; distinto de "Borrar búsqueda").
+      const del = gmail.locator('[aria-label="Borrar"]').first();
       if ((await del.count()) === 0) break;
       await del.click().catch(() => {});
-      await gmail.waitForTimeout(1500);
-      deleted++;
+      await gmail.waitForTimeout(2000);
+      total += rows;
     }
   } finally {
     await gmail.close().catch(() => {});
   }
-  return deleted;
+  return total;
 }
 
 /**
@@ -62,8 +75,9 @@ export async function openPortalFromGmail(
   const gmail = await context.newPage();
   const deadline = Date.now() + timeoutMs;
   // Gmail no siempre expone el botón con rol "link" accesible; lo buscamos por el <a> y su
-  // texto, que es lo que sí encuentra Playwright de forma fiable.
-  let link = gmail.locator('a', { hasText: linkText }).first();
+  // texto. Usamos .last(): si el correo quedara agrupado en un hilo, el mensaje más nuevo
+  // (enlace fresco) va abajo; .first() tomaría el viejo (expirado).
+  let link = gmail.locator('a', { hasText: linkText }).last();
 
   try {
     let found = false;
@@ -75,7 +89,7 @@ export async function openPortalFromGmail(
       if (await row.count()) {
         await row.click().catch(() => {});
         await gmail.waitForTimeout(2000);
-        link = gmail.locator('a', { hasText: linkText }).first();
+        link = gmail.locator('a', { hasText: linkText }).last();
         if (await link.count()) {
           found = true;
           break;
