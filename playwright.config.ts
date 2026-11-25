@@ -15,11 +15,20 @@ const SLOW_MO = Number(process.env.SLOW_MO ?? 3000);
  */
 export default defineConfig({
   testDir: './tests',
-  fullyParallel: true,
+  // Ejecución EN SERIE (un solo worker, sin paralelismo). Es a propósito:
+  //  - Las suites comparten datos del mismo staging y hay dependencia de orden:
+  //    "Citas - Especialistas" AGENDA la cita que luego "Citas (listado)" lee.
+  //    Playwright corre los archivos en orden alfabético, así que
+  //    citas-especialistas.spec.ts se ejecuta ANTES que citas-listado.spec.ts.
+  //  - Los logins con sesión persistente (gmail-profile / patient-profile) no
+  //    admiten dos procesos a la vez sobre el mismo perfil.
+  // Si se corre en paralelo, el listado consulta la cita antes de que exista y falla.
+  fullyParallel: false,
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 1 : 0,
-  workers: process.env.CI ? 1 : undefined,
-  timeout: 60_000,
+  workers: 1,
+  // slowMo (3s por acción) hace que los flujos largos ronden el minuto; damos holgura.
+  timeout: 120_000,
   expect: { timeout: 15_000 },
   reporter: [
     ['line'],
