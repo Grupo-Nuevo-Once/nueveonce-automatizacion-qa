@@ -1,6 +1,6 @@
 import { test, expect, gmailProfileExists } from './support/fixtures/gmail-session';
 import { LoginNueveOncePage, type DocType } from './support/pages/login-nueve-once.page';
-import { openPortalFromGmail } from './support/mail/gmail-web';
+import { openPortalFromGmail, cleanNueveOnceEmails } from './support/mail/gmail-web';
 
 /**
  * Suite: Login Nueve Once (app del paciente) — vía sesión de Gmail
@@ -37,7 +37,7 @@ test.describe('Login Nueve Once — app del paciente (vía Gmail)', () => {
     page,
     context,
   }) => {
-    test.setTimeout(180_000);
+    test.setTimeout(240_000);
 
     const login = new LoginNueveOncePage(page, BASE_URL);
 
@@ -56,6 +56,11 @@ test.describe('Login Nueve Once — app del paciente (vía Gmail)', () => {
         })
         .catch(() => {});
       await context.clearCookies({ domain: 'app.staging.nueveonce.com' }).catch(() => {});
+    });
+
+    await test.step('Paso 0.5 — Borrar correos viejos de Nueve Once en Gmail', async () => {
+      // Deja el buzón limpio: tras el envío quedará exactamente un correo nuevo.
+      await cleanNueveOnceEmails(context);
     });
 
     await test.step('Paso 1 — Identifícate (documento)', async () => {
