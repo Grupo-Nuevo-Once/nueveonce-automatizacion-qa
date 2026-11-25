@@ -94,5 +94,13 @@ test.describe('Login Nueve Once — app del paciente (vía Gmail)', () => {
         'Se esperaba sesión de Supabase en localStorage',
       ).toBe(true);
     });
+
+    await test.step('Paso 6 — Dejar la app visible un momento', async () => {
+      // Pausa final para poder ver la app ya logueada antes de que cierre.
+      // Ajusta la duración con VIEW_PAUSE_MS (ms); 0 la desactiva.
+      const pauseMs = Number(process.env.VIEW_PAUSE_MS ?? 8000);
+      await portal.bringToFront().catch(() => {});
+      if (pauseMs > 0) await portal.waitForTimeout(pauseMs);
+    });
   });
 });
