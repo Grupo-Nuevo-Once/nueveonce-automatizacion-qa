@@ -91,4 +91,13 @@ export class AtencionesPage {
     await this.buscar(documento);
     await expect(celda).toBeVisible({ timeout: 15_000 });
   }
+
+  /**
+   * Abre el detalle de la primera atención cuya fila contenga el texto dado.
+   * Las filas de datos son <button> clicables, así que se ubica por botón.
+   */
+  async abrirAtencion(texto: string | RegExp): Promise<void> {
+    await this.page.getByRole('button').filter({ hasText: texto }).first().click();
+    await this.page.waitForURL(/#\/attentions\/[0-9a-f-]{8}-/i, { timeout: 15_000 });
+  }
 }

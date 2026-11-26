@@ -167,17 +167,50 @@ module.exports = [
     ],
   },
   {
-    id: 'atenciones',
-    name: 'Atenciones',
+    id: 'atenciones-contacto-direccion',
+    name: 'Contacto + dirección',
     category: CAT.ATENCIONES,
-    spec: 'tests/atenciones.spec.ts',
-    description: 'Atenciones de SIGNO (staging): crea una atención médica y la verifica en la cola.',
-    tags: ['atenciones', 'cola', 'smoke'],
+    spec: 'tests/atenciones-contacto-direccion.spec.ts',
+    description:
+      'Nueva atención (AUTOPRUEBAS QA, Grupo Nueve Once): agrega contacto, diligencia la dirección de servicio y la guarda. No crea la atención.',
+    tags: ['atenciones', 'contacto', 'direccion', 'smoke'],
+    cases: [
+      {
+        name: 'Agrega contacto, diligencia la dirección de servicio y guarda',
+        description:
+          'En "Nueva atención" identifica al paciente, elige cobertura, agrega un contacto y guarda una dirección de servicio (combos Estado→Ciudad→Municipio). No pulsa "Crear atención".',
+      },
+    ],
+  },
+  {
+    id: 'atenciones-crear-atencion',
+    name: 'Crear atención',
+    category: CAT.ATENCIONES,
+    spec: 'tests/atenciones-crear-atencion.spec.ts',
+    description:
+      'Crea una atención médica (AUTOPRUEBAS QA, Grupo Nueve Once) y verifica que aparece en la cola.',
+    tags: ['atenciones', 'crear', 'cola', 'smoke'],
     cases: [
       {
         name: 'Crea una atención médica y la ve en la cola',
         description:
-          'Abre "Nueva atención", busca al paciente por documento, elige una cobertura válida, crea la atención y verifica que aparece en la cola de atenciones al buscar por documento.',
+          'Abre "Nueva atención", identifica al paciente, elige cobertura válida, crea la atención y la verifica en la cola al buscar por documento.',
+      },
+    ],
+  },
+  {
+    id: 'atenciones-crear-triaje',
+    name: 'Crear atención + triaje',
+    category: CAT.ATENCIONES,
+    spec: 'tests/atenciones-crear-triaje.spec.ts',
+    description:
+      'Crea una atención médica (AUTOPRUEBAS QA, Grupo Nueve Once) e inicia el triaje en el detalle.',
+    tags: ['atenciones', 'crear', 'triaje', 'smoke'],
+    cases: [
+      {
+        name: 'Crea una atención médica e inicia el triaje',
+        description:
+          'Crea la atención, SIGNO abre el detalle (#/attentions/<id>), inicia el triaje y verifica que el formulario de triaje queda habilitado.',
       },
     ],
   },
