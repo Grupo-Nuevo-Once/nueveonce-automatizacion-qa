@@ -1,67 +1,94 @@
 import { Page, Locator, expect } from '@playwright/test';
-import { irARuta } from '../helpers';
 
 /**
- * Page Object del módulo "Atenciones" de SIGNO.
+ * Page Object de la lista "Cola de atenciones" de SIGNO (staging).
  * Ruta: #/attentions
  *
- * Pantalla "Cola de atenciones": buscador (referencia / nombre / documento),
- * filtros (seguro, colectivo, estado, prioridad P1–P5, servicio), botón
- * "Nueva atención" y una tabla (ID, Paciente, Afiliación, Estado/región, Ciudad,
- * Municipio, Prioridad, Servicio, Fecha y hora, Estatus, Despacho).
- *
- * NOTA: el happy path valida que la cola carga y que el buscador filtra.
- * NO crea atenciones.
+ * Esta vista NO expone data-testid, así que se usan locators por
+ * placeholder / rol / texto (recomendados por Playwright).
  */
 export class AtencionesPage {
   readonly page: Page;
 
+  readonly searchInput: Locator; // "Buscar por referencia, nombre o documento"
+  readonly nuevaAtencionBtn: Locator;
+  readonly estatusDropdown: Locator; // selector "Activas / Cerrada / Cancelada / Todas"
+  readonly colaHeading: Locator; // "Cola de atenciones"
+  readonly emptyState: Locator; // "Ninguna atención coincide con los filtros."
+  readonly limpiarFiltros: Locator;
+
   constructor(page: Page) {
     this.page = page;
-  }
 
-  /**
-   * Encabezado de la cola. La SPA suele renderizar una copia oculta (sr-only)
-   * para lectores de pantalla; nos quedamos con el visible.
-   */
-  get titulo(): Locator {
-    return this.page
-      .getByRole('heading', { name: /cola de atenciones/i })
-      .and(this.page.locator(':not(.sr-only)'));
-  }
-
-  /** Buscador de la cola (filtra al escribir). */
-  get buscador(): Locator {
-    return this.page.getByPlaceholder(/buscar por referencia, nombre o documento/i);
-  }
-
-  /** Botón "Nueva atención" (presente siempre en la cola). */
-  get botonNueva(): Locator {
-    return this.page.getByRole('button', { name: /nueva atenci[oó]n/i });
+    this.searchInput = page.getByPlaceholder('Buscar por referencia, nombre o documento');
+    this.nuevaAtencionBtn = page.getByRole('button', { name: /Nueva atención/i });
+    // Nota: el bloque de filtros no expone testid. Este locator es best-effort
+    // para futuros tests de filtros; el happy path usa el Estatus por defecto ("Activas").
+    this.estatusDropdown = page.locator('div', { hasText: /^Estatus/ }).last();
+    this.colaHeading = page.getByText('Cola de atenciones', { exact: false }).first();
+    this.emptyState = page.getByText('Ninguna atención coincide con los filtros', { exact: false });
+    this.limpiarFiltros = page
+      .getByRole('button', { name: /Limpiar filtros/i })
+      .or(page.getByText('Limpiar filtros', { exact: true }));
   }
 
   async goto(): Promise<void> {
-    await irARuta(this.page, '#/attentions');
+    await this.page.goto('/#/attentions');
+    await expect(this.colaHeading).toBeVisible({ timeout: 20_000 });
   }
 
-  /** Verifica que la cola cargó con su tabla y controles. */
-  async expectCargado(): Promise<void> {
-    await expect(this.titulo).toBeVisible({ timeout: 20_000 });
-    await expect(this.buscador).toBeVisible();
-    await expect(this.botonNueva).toBeVisible();
-    await expect(this.page.getByRole('columnheader', { name: /paciente/i })).toBeVisible();
-    await expect(this.page.getByRole('columnheader', { name: /prioridad/i })).toBeVisible();
+  async abrirNuevaAtencion(): Promise<void> {
+    await this.nuevaAtencionBtn.click();
+    await this.page.waitForURL(/#\/attentions\/new/);
+  }
+
+  /** Escribe en el buscador (debounced) y espera a que la lista reaccione. */
+  async buscar(texto: string): Promise<void> {
+    await this.searchInput.fill(texto);
+    // El buscador aplica con debounce; damos un margen para el refresco.
+    await this.page.waitForTimeout(1500);
+  }
+
+  /** Cambia el filtro de Estatus (Activas | Cerrada | Cancelada | Todas). */
+  async seleccionarEstatus(valor: 'Activas' | 'Cerrada' | 'Cancelada' | 'Todas'): Promise<void> {
+    await this.estatusDropdown.click();
+    await this.page
+      .getByRole('option', { name: valor })
+      .or(this.page.getByText(valor, { exact: true }))
+      .first()
+      .click();
+    await this.page.waitForTimeout(1000);
   }
 
   /**
-   * Escribe en el buscador y verifica que el filtro se aplicó sin romper la vista:
-   * queda la tabla (con o sin filas) o un estado vacío. No depende de datos puntuales.
+   * Celda de la tabla cuyo contenido coincide (nombre o documento del paciente).
+   *
+   * OJO: las filas de datos se renderizan como <button> clicables, NO como
+   * role="row" (getByRole('row') solo ve el encabezado). Las celdas sí exponen
+   * role="cell", así que validamos por celda — mismo patrón que Citas (listado).
    */
-  async buscarYVerificar(texto: string): Promise<void> {
-    await this.buscador.fill(texto);
-    await expect(this.buscador).toHaveValue(texto);
-    const tabla = this.page.getByRole('table');
-    const vacio = this.page.getByText(/no hay|sin resultados|no se encontr|no existen/i);
-    await expect(tabla.or(vacio).first()).toBeVisible({ timeout: 15_000 });
+  celdaConTexto(texto: string | RegExp): Locator {
+    const patron =
+      typeof texto === 'string' ? new RegExp(texto.replace(/\s+/g, '\\s+'), 'i') : texto;
+    return this.page.getByRole('table').getByRole('cell', { name: patron });
+  }
+
+  /**
+   * Busca por documento y verifica que aparece una atención del paciente.
+   * La atención recién creada puede tardar unos segundos en indexarse en el
+   * buscador, así que reintenta recargando la cola y volviendo a filtrar.
+   */
+  async verAtencionDePaciente(documento: string, nombre: string | RegExp): Promise<void> {
+    const celda = this.celdaConTexto(nombre).first();
+    const maxIntentos = 5;
+    for (let i = 1; i < maxIntentos; i++) {
+      await this.buscar(documento);
+      if (await celda.isVisible().catch(() => false)) return;
+      // Dale tiempo al backend y recarga la cola (resetea el filtro) antes de reintentar.
+      await this.page.waitForTimeout(2500);
+      await this.goto();
+    }
+    await this.buscar(documento);
+    await expect(celda).toBeVisible({ timeout: 15_000 });
   }
 }

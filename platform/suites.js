@@ -171,13 +171,13 @@ module.exports = [
     name: 'Atenciones',
     category: CAT.ATENCIONES,
     spec: 'tests/atenciones.spec.ts',
-    description: 'Cola de atenciones de SIGNO (staging): listado, filtros y buscador.',
+    description: 'Atenciones de SIGNO (staging): crea una atención médica y la verifica en la cola.',
     tags: ['atenciones', 'cola', 'smoke'],
     cases: [
       {
-        name: 'Ver la cola de atenciones y buscar',
+        name: 'Crea una atención médica y la ve en la cola',
         description:
-          'Abre la cola de atenciones (#/attentions), valida que carga con su tabla y controles, y filtra con el buscador por documento del paciente.',
+          'Abre "Nueva atención", busca al paciente por documento, elige una cobertura válida, crea la atención y verifica que aparece en la cola de atenciones al buscar por documento.',
       },
     ],
   },
