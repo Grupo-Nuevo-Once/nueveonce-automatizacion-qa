@@ -298,6 +298,7 @@ app.get('/api/suites', (_req, res) => {
     return {
       id: s.id,
       name: s.name,
+      category: s.category || 'Otras',
       spec: s.spec,
       description: s.description || '',
       tags: s.tags || [],

@@ -4,7 +4,14 @@
 
   const $ = (sel, root = document) => root.querySelector(sel);
 
-  const state = { suites: [], meta: null, baseUrl: '', filter: '', pollTimer: null };
+  const state = {
+    suites: [],
+    meta: null,
+    baseUrl: '',
+    filter: '',
+    pollTimer: null,
+    collapsed: new Set(), // categorías plegadas (por nombre)
+  };
 
   // ---------- helpers ----------
   async function api(path, opts) {
@@ -84,13 +91,74 @@
   }
 
   // ---------- rendering ----------
+  // Construye una tarjeta de suite (fragmento DOM) con toda su lógica.
+  function buildCard(suite, tpl) {
+    const node = tpl.content.cloneNode(true);
+    const card = $('[data-suite]', node);
+    card.dataset.id = suite.id;
+    if (suite.planned) card.classList.add('planned');
+
+    $('[data-name]', node).textContent = suite.name;
+    $('[data-count]', node).textContent = `${suite.caseCount} test${suite.caseCount === 1 ? '' : 's'}`;
+    $('[data-desc]', node).textContent = suite.description;
+    $('[data-spec]', node).textContent = suite.spec;
+
+    const tag = $('[data-tag]', node);
+    if (suite.tags && suite.tags.length) {
+      tag.textContent = suite.tags[0];
+      tag.hidden = false;
+    }
+    if (suite.planned) $('[data-planned]', node).hidden = false;
+
+    const st = statusLabel(suite.running ? { status: 'running' } : suite.lastRun);
+    const status = $('[data-status]', node);
+    status.textContent = st.text;
+    status.className = `status ${st.cls}`;
+
+    if (suite.planned) {
+      $('[data-run]', node).disabled = true;
+      $('[data-run-headed]', node).disabled = true;
+    }
+
+    // Casos (del registro): nombre + descripción + correr individual (grep).
+    const casesEl = $('[data-cases]', node);
+    for (const c of suite.cases || []) {
+      const row = document.createElement('div');
+      row.className = 'case';
+      row.innerHTML = `
+        <div class="case-info">
+          <div class="case-name">${escapeHtml(c.name)}</div>
+          <div class="case-desc">${escapeHtml(c.description || '')}</div>
+        </div>
+        <button class="btn btn-ghost btn-sm" data-run-case>▶ Correr</button>`;
+      $('[data-run-case]', row).addEventListener('click', () =>
+        run(suite, { headed: $('#headedToggle').checked, grep: c.name, label: c.name }),
+      );
+      casesEl.appendChild(row);
+    }
+
+    // Acciones
+    $('[data-run]', node).addEventListener('click', () => run(suite, { headed: $('#headedToggle').checked }));
+    $('[data-run-headed]', node).addEventListener('click', () => run(suite, { headed: true }));
+    $('[data-vscode]', node).addEventListener('click', () => openEditor(suite));
+    $('[data-add-case]', node).addEventListener('click', () => addCase(suite));
+    $('[data-toggle-cases]', node).addEventListener('click', (e) => {
+      casesEl.hidden = !casesEl.hidden;
+      e.target.textContent = casesEl.hidden ? 'Casos ▾' : 'Casos ▴';
+    });
+
+    return node;
+  }
+
   function render() {
     const host = $('#suites');
     host.innerHTML = '';
     const tpl = $('#suiteCard');
     const q = state.filter.trim().toLowerCase();
     const filtered = state.suites.filter((s) =>
-      (s.name + ' ' + s.spec + ' ' + (s.tags || []).join(' ')).toLowerCase().includes(q),
+      (s.name + ' ' + s.spec + ' ' + (s.category || '') + ' ' + (s.tags || []).join(' '))
+        .toLowerCase()
+        .includes(q),
     );
 
     if (!filtered.length) {
@@ -99,62 +167,48 @@
       return;
     }
 
+    // Agrupa por categoría, respetando el orden del registro (primera aparición
+    // de cada categoría y orden de las suites dentro de ella).
+    const order = [];
+    const groups = new Map();
     for (const suite of filtered) {
-      const node = tpl.content.cloneNode(true);
-      const card = $('[data-suite]', node);
-      card.dataset.id = suite.id;
-      if (suite.planned) card.classList.add('planned');
-
-      $('[data-name]', node).textContent = suite.name;
-      $('[data-count]', node).textContent = `${suite.caseCount} test${suite.caseCount === 1 ? '' : 's'}`;
-      $('[data-desc]', node).textContent = suite.description;
-      $('[data-spec]', node).textContent = suite.spec;
-
-      const tag = $('[data-tag]', node);
-      if (suite.tags && suite.tags.length) {
-        tag.textContent = suite.tags[0];
-        tag.hidden = false;
+      const cat = suite.category || 'Otras';
+      if (!groups.has(cat)) {
+        groups.set(cat, []);
+        order.push(cat);
       }
-      if (suite.planned) $('[data-planned]', node).hidden = false;
+      groups.get(cat).push(suite);
+    }
 
-      const st = statusLabel(suite.running ? { status: 'running' } : suite.lastRun);
-      const status = $('[data-status]', node);
-      status.textContent = st.text;
-      status.className = `status ${st.cls}`;
+    for (const cat of order) {
+      const list = groups.get(cat);
+      const collapsed = state.collapsed.has(cat);
 
-      if (suite.planned) {
-        $('[data-run]', node).disabled = true;
-        $('[data-run-headed]', node).disabled = true;
-      }
+      const group = document.createElement('section');
+      group.className = collapsed ? 'suite-group collapsed' : 'suite-group';
 
-      // Casos (del registro): nombre + descripción + correr individual (grep).
-      const casesEl = $('[data-cases]', node);
-      for (const c of suite.cases || []) {
-        const row = document.createElement('div');
-        row.className = 'case';
-        row.innerHTML = `
-          <div class="case-info">
-            <div class="case-name">${escapeHtml(c.name)}</div>
-            <div class="case-desc">${escapeHtml(c.description || '')}</div>
-          </div>
-          <button class="btn btn-ghost btn-sm" data-run-case>▶ Correr</button>`;
-        $('[data-run-case]', row).addEventListener('click', () =>
-          run(suite, { headed: $('#headedToggle').checked, grep: c.name, label: c.name }),
-        );
-        casesEl.appendChild(row);
-      }
-
-      // Acciones
-      $('[data-run]', node).addEventListener('click', () => run(suite, { headed: $('#headedToggle').checked }));
-      $('[data-run-headed]', node).addEventListener('click', () => run(suite, { headed: true }));
-      $('[data-vscode]', node).addEventListener('click', () => openEditor(suite));
-      $('[data-add-case]', node).addEventListener('click', () => addCase(suite));
-      $('[data-toggle-cases]', node).addEventListener('click', (e) => {
-        casesEl.hidden = !casesEl.hidden;
-        e.target.textContent = casesEl.hidden ? 'Casos ▾' : 'Casos ▴';
+      const head = document.createElement('button');
+      head.type = 'button';
+      head.className = 'suite-group-head';
+      head.setAttribute('aria-expanded', String(!collapsed));
+      head.innerHTML =
+        '<span class="suite-group-caret" aria-hidden="true">▾</span>' +
+        `<span class="suite-group-name">${escapeHtml(cat)}</span>` +
+        `<span class="suite-group-count">${list.length} suite${list.length === 1 ? '' : 's'}</span>`;
+      head.addEventListener('click', () => {
+        if (state.collapsed.has(cat)) state.collapsed.delete(cat);
+        else state.collapsed.add(cat);
+        render();
       });
+      group.appendChild(head);
 
-      host.appendChild(node);
+      const body = document.createElement('div');
+      body.className = 'suite-group-body';
+      if (collapsed) body.hidden = true;
+      for (const suite of list) body.appendChild(buildCard(suite, tpl));
+      group.appendChild(body);
+
+      host.appendChild(group);
     }
 
     renderStats();

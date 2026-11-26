@@ -2,11 +2,25 @@
  * Registro de suites del panel QA.
  * Cada suite mapea a un archivo .spec.ts dentro de /tests.
  * Para agregar una suite nueva: crea su .spec.ts y añade una entrada aquí.
+ *
+ * `category` agrupa las suites en el panel (jerarquía por módulo). El panel
+ * respeta el ORDEN de este archivo tanto para las categorías (primera aparición)
+ * como para las suites dentro de cada una. Categorías actuales:
+ *   - "Acceso"          → login del panel SIGNO (admin).
+ *   - "Especialistas"   → módulo de Especialistas de SIGNO.
+ *   - "App del paciente" → app del paciente (app.staging.nueveonce.com).
  */
+const CAT = {
+  ACCESO: 'Acceso',
+  ESPECIALISTAS: 'Especialistas',
+  PACIENTE: 'App del paciente',
+};
+
 module.exports = [
   {
     id: 'login',
     name: 'Login',
+    category: CAT.ACCESO,
     spec: 'tests/login.spec.ts',
     description: 'Autenticación de usuarios en SIGNO (staging).',
     tags: ['auth', 'smoke'],
@@ -21,6 +35,7 @@ module.exports = [
   {
     id: 'citas-especialistas',
     name: 'Citas - Especialistas',
+    category: CAT.ESPECIALISTAS,
     spec: 'tests/citas-especialistas.spec.ts',
     description: 'Agendamiento de citas médicas en el módulo de Especialistas de SIGNO (staging).',
     tags: ['citas', 'especialistas', 'smoke'],
@@ -35,6 +50,7 @@ module.exports = [
   {
     id: 'citas-listado',
     name: 'Citas (listado)',
+    category: CAT.ESPECIALISTAS,
     spec: 'tests/citas-listado.spec.ts',
     description: 'Listado y filtros de citas del módulo de Especialistas (staging).',
     tags: ['citas', 'especialistas', 'smoke'],
@@ -49,6 +65,7 @@ module.exports = [
   {
     id: 'calendario',
     name: 'Calendario',
+    category: CAT.ESPECIALISTAS,
     spec: 'tests/calendario.spec.ts',
     description: 'Calendario de citas del módulo de Especialistas (staging).',
     tags: ['calendario', 'especialistas', 'smoke'],
@@ -63,6 +80,7 @@ module.exports = [
   {
     id: 'esquema-dia',
     name: 'Esquema del día',
+    category: CAT.ESPECIALISTAS,
     spec: 'tests/esquema-dia.spec.ts',
     description: 'Esquema del día del módulo de Especialistas (staging).',
     tags: ['esquema-dia', 'especialistas', 'smoke'],
@@ -77,6 +95,7 @@ module.exports = [
   {
     id: 'agenda-semanal',
     name: 'Agenda semanal',
+    category: CAT.ESPECIALISTAS,
     spec: 'tests/agenda-semanal.spec.ts',
     description: 'Agenda semanal (tablero por doctor) del módulo de Especialistas (staging).',
     tags: ['agenda', 'especialistas', 'smoke'],
@@ -91,6 +110,7 @@ module.exports = [
   {
     id: 'registrar-en-sede',
     name: 'Registrar en sede',
+    category: CAT.ESPECIALISTAS,
     spec: 'tests/registrar-en-sede.spec.ts',
     description: 'Registro de consulta en sede (walk-in) del módulo de Especialistas (staging).',
     tags: ['sede', 'especialistas', 'smoke'],
@@ -105,6 +125,7 @@ module.exports = [
   {
     id: 'especialidades',
     name: 'Especialidades',
+    category: CAT.ESPECIALISTAS,
     spec: 'tests/especialidades.spec.ts',
     description: 'Catálogo de Especialidades Médicas del módulo de Especialistas (staging).',
     tags: ['catalogo', 'especialistas', 'smoke'],
@@ -118,6 +139,7 @@ module.exports = [
   {
     id: 'doctores',
     name: 'Doctores',
+    category: CAT.ESPECIALISTAS,
     spec: 'tests/doctores.spec.ts',
     description: 'Catálogo de Doctores del módulo de Especialistas (staging).',
     tags: ['catalogo', 'especialistas', 'smoke'],
@@ -131,6 +153,7 @@ module.exports = [
   {
     id: 'sedes',
     name: 'Sedes',
+    category: CAT.ESPECIALISTAS,
     spec: 'tests/sedes.spec.ts',
     description: 'Catálogo de Sedes de Atención del módulo de Especialistas (staging).',
     tags: ['catalogo', 'especialistas', 'smoke'],
@@ -144,6 +167,7 @@ module.exports = [
   {
     id: 'login-nueve-once',
     name: 'Login Nueve Once correo',
+    category: CAT.PACIENTE,
     spec: 'tests/login-nueve-once.spec.ts',
     description:
       'Login passwordless por correo (enlace mágico) en la app del paciente: envía el enlace, lo abre en Gmail (sesión guardada) y da clic en "Ingresar al portal". Se omite si falta la sesión de Gmail (scripts/login-gmail.js).',
@@ -159,6 +183,7 @@ module.exports = [
   {
     id: 'sesion-paciente',
     name: 'Sesión del paciente',
+    category: CAT.PACIENTE,
     spec: 'tests/sesion-paciente.spec.ts',
     description:
       'Reutiliza la sesión guardada (perfil persistente) y verifica que entra directo al dashboard, sin login por correo.',
