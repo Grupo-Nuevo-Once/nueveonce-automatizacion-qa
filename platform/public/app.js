@@ -11,6 +11,7 @@
     filter: '',
     pollTimer: null,
     collapsed: new Set(), // categorías plegadas (por nombre)
+    sessionStats: { passed: 0, failed: 0, hasRun: false }, // real-time de esta sesión
   };
 
   // ---------- helpers ----------
@@ -72,21 +73,15 @@
     const s = state.suites;
     const automated = s.filter((x) => !x.planned);
     const cases = s.reduce((n, x) => n + (x.caseCount || 0), 0);
-    // Pasaron / fallaron: suma de los conteos de la última corrida de cada suite
-    // (cae a 1 por suite si Playwright no dejó conteos en el log).
-    const passed = automated.reduce(
-      (n, x) => n + (x.lastRun?.counts?.passed || (x.lastRun?.status === 'passed' ? 1 : 0)),
-      0,
-    );
-    const failed = automated.reduce(
-      (n, x) => n + (x.lastRun?.counts?.failed || (x.lastRun?.status === 'failed' ? 1 : 0)),
-      0,
-    );
+    // Pasaron / fallaron: contadores REAL-TIME de esta sesión del panel (los trae el
+    // server en sessionStats). Arrancan en 0 al iniciar el server y reflejan la última
+    // corrida; ya no se suman resultados persistidos de corridas viejas.
+    const ss = state.sessionStats || { passed: 0, failed: 0 };
 
     $('#statSuites').textContent = `${automated.length}/${s.length}`;
     $('#statCases').textContent = cases;
-    $('#statPassed').textContent = passed;
-    $('#statFailed').textContent = failed;
+    $('#statPassed').textContent = ss.passed || 0;
+    $('#statFailed').textContent = ss.failed || 0;
     $('#stats').textContent = `${s.length} suite${s.length === 1 ? '' : 's'} · ${cases} casos`;
   }
 
@@ -221,6 +216,10 @@
       $('#projectName').textContent = state.meta.name;
       $('#projectSubtitle').textContent = state.meta.subtitle;
       $('#envBadge').textContent = state.meta.envLabel;
+      if (state.meta.appUrl) {
+        $('#appLink').textContent = state.meta.appUrl;
+        $('#appLink').href = state.meta.appUrl;
+      }
       document.title = `${state.meta.name} · Nueve Once`;
       $('#statContext').textContent = state.meta.contextValue;
       $('#statContextLabel').textContent = state.meta.contextLabel;
@@ -236,8 +235,13 @@
       const data = await api('/api/suites');
       state.suites = data.suites;
       state.baseUrl = data.baseUrl;
+      state.sessionStats = data.sessionStats || { passed: 0, failed: 0, hasRun: false };
       $('#targetLink').textContent = data.baseUrl;
       $('#targetLink').href = data.baseUrl;
+      if (data.appUrl) {
+        $('#appLink').textContent = data.appUrl;
+        $('#appLink').href = data.appUrl;
+      }
       render();
       if (data.activeRunId) follow(data.activeRunId);
     } catch (e) {

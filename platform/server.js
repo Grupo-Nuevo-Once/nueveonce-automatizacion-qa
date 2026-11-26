@@ -15,6 +15,8 @@ const suites = require('./suites');
 
 const PORT = Number(process.env.PLATFORM_PORT) || 3100;
 const BASE_URL = process.env.BASE_URL || 'https://signo.staging.nueveonce.com';
+// App del paciente (Nueve Once) del mismo entorno; se muestra junto a la de SIGNO.
+const APP_URL = process.env.APP_STAGING_BASE_URL || 'https://app.staging.nueveonce.com';
 const ENV_LABEL = process.env.QA_ENV_LABEL || 'staging';
 const QA_ORG = process.env.QA_ORG || ''; // opcional (SIGNO no es multi-organización)
 const PROJECT_NAME = 'QA Agent Platform';
@@ -36,6 +38,9 @@ const runs = new Map(); // id -> run
 let lastRunBySuite = loadLast(); // suiteId -> resumen (persistido en runs/last.json)
 let activeRunId = null; // una sola corrida a la vez
 let counter = 0;
+// Resultado de la ÚLTIMA corrida de esta sesión del panel (no se persiste): es lo que
+// alimenta los contadores "pasaron / fallaron". Arranca en null → 0 al iniciar el server.
+let lastSessionRun = null;
 
 function loadLast() {
   try {
@@ -191,6 +196,14 @@ function startRun(opts) {
     run.reportReady = reportReady;
     run.report = reportReady ? 'ready' : 'error';
     run.counts = parseCounts(run.output.join(''));
+    // Contadores real-time del panel: reflejan esta última corrida de la sesión.
+    lastSessionRun = {
+      passed: run.counts.passed,
+      failed: run.counts.failed,
+      status: run.status,
+      label: run.label,
+      finishedAt: run.finishedAt,
+    };
     try {
       fs.writeFileSync(path.join(RUNS_DIR, `${id}.log`), run.output.join(''), 'utf8');
     } catch {
@@ -283,6 +296,7 @@ app.get('/api/meta', (_req, res) => {
     subtitle: PROJECT_SUBTITLE,
     envLabel: ENV_LABEL,
     baseUrl: BASE_URL,
+    appUrl: APP_URL,
     // Tarjeta de contexto: organización si existe, si no el entorno.
     contextLabel: QA_ORG ? 'organización' : 'entorno',
     contextValue: QA_ORG || ENV_LABEL,
@@ -310,7 +324,16 @@ app.get('/api/suites', (_req, res) => {
       running: activeRunId ? runs.get(activeRunId)?.suiteIds.includes(s.id) : false,
     };
   });
-  res.json({ baseUrl: BASE_URL, suites: data, activeRunId });
+  res.json({
+    baseUrl: BASE_URL,
+    appUrl: APP_URL,
+    suites: data,
+    activeRunId,
+    // Contadores real-time (solo esta sesión del server; 0 si aún no se ha corrido nada).
+    sessionStats: lastSessionRun
+      ? { passed: lastSessionRun.passed, failed: lastSessionRun.failed, hasRun: true, finishedAt: lastSessionRun.finishedAt }
+      : { passed: 0, failed: 0, hasRun: false },
+  });
 });
 
 app.post('/api/run', (req, res) => {
