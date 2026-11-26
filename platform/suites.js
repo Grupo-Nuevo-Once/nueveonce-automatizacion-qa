@@ -8,11 +8,13 @@
  * como para las suites dentro de cada una. Categorías actuales:
  *   - "Acceso"          → login del panel SIGNO (admin).
  *   - "Especialistas"   → módulo de Especialistas de SIGNO.
+ *   - "Atenciones"      → módulo de Atenciones (cola) de SIGNO.
  *   - "App del paciente" → app del paciente (app.staging.nueveonce.com).
  */
 const CAT = {
   ACCESO: 'Acceso',
   ESPECIALISTAS: 'Especialistas',
+  ATENCIONES: 'Atenciones',
   PACIENTE: 'App del paciente',
 };
 
@@ -161,6 +163,21 @@ module.exports = [
       {
         name: 'Ver y buscar sedes',
         description: 'Abre el catálogo de Sedes de Atención y filtra por el buscador.',
+      },
+    ],
+  },
+  {
+    id: 'atenciones',
+    name: 'Atenciones',
+    category: CAT.ATENCIONES,
+    spec: 'tests/atenciones.spec.ts',
+    description: 'Cola de atenciones de SIGNO (staging): listado, filtros y buscador.',
+    tags: ['atenciones', 'cola', 'smoke'],
+    cases: [
+      {
+        name: 'Ver la cola de atenciones y buscar',
+        description:
+          'Abre la cola de atenciones (#/attentions), valida que carga con su tabla y controles, y filtra con el buscador por documento del paciente.',
       },
     ],
   },
