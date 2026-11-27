@@ -204,13 +204,13 @@ module.exports = [
     category: CAT.ATENCIONES,
     spec: 'tests/atenciones-crear-triaje.spec.ts',
     description:
-      'Crea una atención médica (AUTOPRUEBAS QA, Grupo Nueve Once) e inicia el triaje en el detalle.',
+      'Crea una atención médica (AUTOPRUEBAS QA, Grupo Nueve Once) y completa el triaje en el detalle: diagnóstico, prioridad y tipo de servicio, hasta finalizar (inicia el servicio).',
     tags: ['atenciones', 'crear', 'triaje', 'smoke'],
     cases: [
       {
-        name: 'Crea una atención médica e inicia el triaje',
+        name: 'Crea una atención médica y completa el triaje',
         description:
-          'Crea la atención, SIGNO abre el detalle (#/attentions/<id>), inicia el triaje y verifica que el formulario de triaje queda habilitado.',
+          'Crea la atención, SIGNO abre el detalle (#/attentions/<id>), inicia el triaje, diligencia diagnóstico (N01 — Cefalea), prioridad (P3) y tipo de servicio (TLM — Telemedicina), guarda y finaliza (toast "Servicio iniciado").',
       },
     ],
   },

@@ -4,17 +4,19 @@ import { AtencionesPage } from './support/pages/atenciones.page';
 import { NuevaAtencionPage } from './support/pages/nueva-atencion.page';
 import { DetalleAtencionPage } from './support/pages/detalle-atencion.page';
 import { ENV } from './support/env';
-import { PACIENTE, COBERTURA } from './support/atenciones.data';
+import { PACIENTE, COBERTURA, TRIAJE } from './support/atenciones.data';
 
 /**
- * Atenciones — Nueva atención, crear atención e iniciar triaje.
+ * Atenciones — Nueva atención, crear atención y triaje completo.
  * Crea una atención médica para AUTOPRUEBAS QA (cobertura Grupo Nueve Once) y,
- * en el detalle de la atención, inicia el triaje.
+ * en el detalle, ejecuta todo el triaje: iniciar → diligenciar (motivo,
+ * antecedentes, diagnóstico, otros diagnósticos, prioridad, tipo de servicio) →
+ * guardar cambios → finalizar (inicia el servicio, toast "Servicio iniciado").
  *
  * Al crear, SIGNO navega directo al detalle (#/attentions/<uuid>).
  */
-test.describe('Atención · Crear atención e iniciar triaje', () => {
-  test('Crea una atención médica e inicia el triaje', async ({ page }) => {
+test.describe('Atención · Crear atención y triaje completo', () => {
+  test('Crea una atención médica y completa el triaje', async ({ page }) => {
     test.setTimeout(180_000);
     const login = new LoginPage(page);
     const atenciones = new AtencionesPage(page);
@@ -43,6 +45,15 @@ test.describe('Atención · Crear atención e iniciar triaje', () => {
     await test.step('Iniciar el triaje', async () => {
       await detalle.iniciarTriaje();
       await detalle.esperarTriajeIniciado();
+    });
+
+    await test.step('Diligenciar el triaje (diagnóstico, prioridad, tipo de servicio)', async () => {
+      await detalle.diligenciarTriaje(TRIAJE);
+    });
+
+    await test.step('Guardar y finalizar el triaje (inicia el servicio)', async () => {
+      await detalle.guardarCambios();
+      await detalle.finalizarTriaje();
     });
   });
 });

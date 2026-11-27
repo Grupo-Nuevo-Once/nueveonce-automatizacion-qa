@@ -24,3 +24,16 @@ export const CONTACTO = {
   tipo: 'Teléfono' as const,
   valor: '+573001234567',
 };
+
+// Datos del triaje (valores verificados en vivo contra el formulario de SIGNO).
+// Obligatorios para habilitar "Finalizar triaje": diagnóstico + prioridad + tipo de servicio.
+// Las opciones de prioridad vienen como "P3Urgencia" y las de tipo como "TLM — Telemedicina"
+// (guion largo), por eso se buscan por REGEX.
+export const TRIAJE = {
+  motivo: 'Prueba QA automatización - triaje',
+  antecedentes: 'Sin antecedentes de importancia (prueba QA)',
+  diagnostico: { busqueda: 'cefalea', opcion: /N01\s*[—-]\s*Cefalea/i }, // botón "N01 — Cefalea"
+  otrosDiagnosticos: 'Ninguno adicional (prueba QA)',
+  prioridad: /P3/, // opción "P3Urgencia"
+  tipoServicio: /TLM.*Telemedicina/i, // opción "TLM — Telemedicina"
+};
