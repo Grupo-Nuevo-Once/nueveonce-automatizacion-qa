@@ -1,42 +1,44 @@
-# QA Agent Platform · Nueve Once (SIGNO)
+# Automatización QA · Nueve Once
 
-Plataforma local de automatización de pruebas **E2E** para **SIGNO** (entorno
-`staging` de Nueve Once). Trae un **panel web** para listar y ejecutar las suites, y
-las pruebas escritas en **Playwright + TypeScript**.
+Pruebas **E2E** (Playwright + TypeScript) para **Nueve Once**, con un **panel web** local para
+listarlas y ejecutarlas. Cubre dos frentes sobre el entorno **staging**:
 
-Es una versión mejorada de un panel de QA: ejecución en vivo con consola en tiempo real,
-ejecución visible (headed) o headless, **reporte Allure** (generado automáticamente tras
-cada corrida), apertura directa del `.spec.ts` en VS Code, filtro de suites y ejecución de
-casos individuales.
+- **SIGNO** (admin) — `signo.staging.nueveonce.com`: Especialistas (citas, catálogos),
+  Atenciones (cola, creación, triaje) y acceso.
+- **App del paciente** — `app.staging.nueveonce.com`: login por enlace mágico y sesión.
 
----
+El panel da ejecución en vivo con consola en tiempo real, modo visible (headed) o headless,
+**reporte Allure** automático tras cada corrida, apertura del `.spec.ts` en VS Code, filtro de
+suites y ejecución de casos individuales.
 
-## Requisitos
+| | |
+|---|---|
+| **Stack** | Playwright + TypeScript (Node 22), panel en Express |
+| **Panel** | `npm run platform` → **http://localhost:3100** |
+| **Reporte** | Allure (tras cada corrida) → **http://localhost:3100/report** (requiere Java) |
+| **Suites** | 15, agrupadas por módulo (ver [abajo](#suites)) |
+| **Entorno** | staging (nunca producción). Secretos solo en `.env` |
 
-- Node.js 18+ (probado con Node 22)
-- npm
-- **Java 8+** en el PATH (lo usa la CLI de Allure para generar el reporte)
-- (Opcional) VS Code con el comando `code` en el PATH, para el botón **VS Code**
+> ⚠️ **staging bloquea navegadores headless** (responde "Access Restricted" a headless y a
+> clientes de datacenter). Un **navegador real/visible sí pasa**, así que las pruebas se corren
+> en **modo visible** (`HEADLESS=false` o el botón **Ejecutar visible**). La solución limpia
+> (pendiente de infra) es **permitir el runner de QA** en staging (allowlist por IP, cabecera
+> propia o service token de Cloudflare Access); con eso headless y CI funcionarían.
 
-> ⚠️ **staging bloquea navegadores headless.** `signo.staging.nueveonce.com` tiene un
-> filtro anti-bot que responde **"Access Restricted"** a los navegadores headless (y a
-> clientes de datacenter). Un **navegador real/visible sí pasa**, así que las pruebas se
-> corren en **modo visible** (`HEADLESS=false`, o el botón **Ejecutar visible**).
->
-> La solución limpia y definitiva no es disfrazar el navegador, sino que el equipo de
-> infraestructura **permita explícitamente el runner de QA** en staging (allowlist por
-> IP, por una cabecera/token propia, o un service token de Cloudflare Access). Con eso,
-> las corridas headless y el CI funcionarían sin modo visible.
-
-## Instalación
+## Quick start
 
 ```bash
 npm install
-npm run install:browsers   # descarga Chromium para Playwright
-cp .env.example .env        # en Windows: copy .env.example .env
+npm run install:browsers      # descarga Chromium para Playwright
+cp .env.example .env           # Windows: copy .env.example .env  (luego pon la clave)
+npm run platform               # panel en http://localhost:3100
 ```
 
-Edita `.env` y pon la **clave** del usuario de automatización:
+Requisitos: **Node 22** (hay `.nvmrc`), **npm**, **Java 8+** en el PATH (para Allure) y, opcional,
+**VS Code** con el comando `code` (para el botón VS Code del panel). Paso a paso completo en
+[`docs/onboarding.md`](docs/onboarding.md).
+
+`.env` mínimo:
 
 ```env
 BASE_URL=https://signo.staging.nueveonce.com
@@ -47,73 +49,54 @@ HEADLESS=false
 SLOW_MO=3000
 ```
 
-> `.env` está en `.gitignore`: la clave **nunca** se sube al repositorio.
->
-> `SLOW_MO` es el retardo en milisegundos entre cada acción en modo visible, para seguir
-> la ejecución con calma. Súbelo (p. ej. `4000`) para verlo aún más lento o ponlo en `0`
-> para velocidad normal.
+> `.env` está en `.gitignore`: la clave **nunca** se sube. `SLOW_MO` es el retardo (ms) entre
+> acciones en modo visible; súbelo para verlo más lento o ponlo en `0` para velocidad normal.
 
 ## Uso
 
 ### Panel web
 
 ```bash
-npm run platform
+npm run platform      # http://localhost:3100   (puerto configurable en PLATFORM_PORT)
 ```
 
-Abre **http://localhost:3100**. (Los puertos 3001 y 3002 están reservados para otra
-plataforma; por eso este usa **3100**, configurable en `PLATFORM_PORT`.)
-
-Desde el panel puedes:
-
-- **Ejecutar** una suite en headless.
-- **Ejecutar visible** para ver el navegador.
-- **Correr** un caso de prueba puntual.
-- **Ver reporte** (reporte **Allure**, se genera solo tras cada corrida).
-- Abrir el `.spec.ts` en **VS Code**.
-- Seguir la salida en vivo en la consola inferior.
+Desde el panel: **Ejecutar** (headless), **Ejecutar visible**, **Correr** un caso puntual,
+**Ver reporte** (Allure), abrir el `.spec.ts` en **VS Code** y seguir la salida en vivo.
+(3001/3002 están reservados para otra plataforma; por eso este usa 3100.)
 
 ### Línea de comandos
 
 ```bash
-npm test                 # todas las suites (headless)
-npm run test:headed      # con navegador visible
+npm run test:headed      # todas las suites con navegador visible (lo normal en staging)
+npm test                 # todas en headless (en staging fallará por el anti-bot)
 npm run test:login       # solo la suite de Login
 npm run report           # genera y abre el reporte Allure
-npm run allure:generate  # solo genera allure-report/ desde allure-results/
+npm run typecheck        # verifica tipos de TypeScript
 ```
 
 ### Reporte Allure
 
-El reporter `allure-playwright` escribe los resultados en `allure-results/` en cada corrida.
-El panel genera el reporte HTML en `allure-report/` (con `allure generate`) y lo sirve en
-**http://localhost:3100/report**. El Trend se conserva entre corridas reutilizando el
-historial del reporte anterior. Requiere **Java** en el PATH.
+El reporter escribe resultados en `allure-results/` en cada corrida; el HTML se genera en
+`allure-report/` y se sirve en **http://localhost:3100/report**. El *Trend* se conserva entre
+corridas reusando el historial anterior. **Requiere Java** en el PATH.
 
-## Estructura
-
-```
-nueveonce-qa-automation/
-├─ tests/
-│  ├─ login.spec.ts              # Suite: Login
-│  └─ support/
-│     ├─ env.ts                  # lee .env (BASE_URL, credenciales)
-│     └─ pages/login.page.ts     # Page Object del login (selectores resilientes)
-├─ platform/
-│  ├─ server.js                  # servidor Express del panel (puerto 3100)
-│  ├─ suites.js                  # registro de suites
-│  └─ public/                    # UI (index.html, styles.css, app.js)
-├─ playwright.config.ts
-├─ .env.example
-└─ README.md
-```
+> Operación detallada (modo visible, sesiones del paciente, troubleshooting) en el
+> [runbook](docs/operations/runbook.md). Y 👉 **ojo:** correr las suites de Citas/Atenciones
+> **crea datos reales** en staging — ver el runbook.
 
 ## Suites
 
-| Suite | Archivo | Casos |
+15 suites agrupadas por módulo (el registro vive en [`platform/suites.js`](platform/suites.js)):
+
+### Acceso
+| Suite | Archivo | Caso |
 |---|---|---|
 | **Login** | `tests/login.spec.ts` | Ingresar usuario y clave |
-| **Citas - Especialistas** | `tests/citas-especialistas.spec.ts` | Agendar cita a paciente afiliado |
+
+### Especialistas (SIGNO)
+| Suite | Archivo | Caso |
+|---|---|---|
+| **Citas – Especialistas** | `tests/citas-especialistas.spec.ts` | Agendar cita a paciente afiliado |
 | **Citas (listado)** | `tests/citas-listado.spec.ts` | Ver y filtrar el listado de citas |
 | **Calendario** | `tests/calendario.spec.ts` | Ver el calendario de citas |
 | **Esquema del día** | `tests/esquema-dia.spec.ts` | Ver el esquema del día |
@@ -122,62 +105,86 @@ nueveonce-qa-automation/
 | **Especialidades** | `tests/especialidades.spec.ts` | Ver y buscar especialidades |
 | **Doctores** | `tests/doctores.spec.ts` | Ver y buscar doctores |
 | **Sedes** | `tests/sedes.spec.ts` | Ver y buscar sedes |
-| **Login Nueve Once correo** | `tests/login-nueve-once.spec.ts` | Ingresar por correo (enlace mágico) y llegar al dashboard |
+
+### Atenciones (SIGNO)
+| Suite | Archivo | Caso |
+|---|---|---|
+| **Contacto + dirección** | `tests/atenciones-contacto-direccion.spec.ts` | Agrega contacto, diligencia la dirección y guarda |
+| **Crear atención** | `tests/atenciones-crear-atencion.spec.ts` | Crea una atención médica y la ve en la cola |
+| **Crear atención + triaje** | `tests/atenciones-crear-triaje.spec.ts` | Crea una atención médica y completa el triaje |
+
+### App del paciente
+| Suite | Archivo | Caso |
+|---|---|---|
+| **Login Nueve Once correo** | `tests/login-nueve-once.spec.ts` | Enlace mágico por correo → dashboard |
+| **Sesión del paciente** | `tests/sesion-paciente.spec.ts` | Entra ya logueada y ve el dashboard |
 
 ### Agregar una suite nueva
 
-1. Crea `tests/<nombre>.spec.ts`.
-2. Registra la suite en `platform/suites.js` (`id`, `name`, `spec`, `cases`).
-3. Recarga el panel con **↻ Actualizar**.
+1. Crea `tests/<nombre>.spec.ts` (reusa los *page objects* de `tests/support/pages/`).
+2. Regístrala en [`platform/suites.js`](platform/suites.js) (`id`, `name`, `category`, `spec`, `cases`).
+3. Reinicia el panel (`npm run platform`) y refresca.
 
-## Acceso a la red local (Local Network Access)
+## Estructura
 
-Al cargar, SIGNO solicita el permiso de Chrome **"Acceso a la red local"**. Si no se
-concede, Chrome muestra un diálogo (Permitir/Bloquear) y la automatización se queda
-esperando. La config lo concede de antemano
-(`use.permissions: ['local-network-access']` en `playwright.config.ts`) —equivale a pulsar
-**Permitir**— para que cada corrida entre sola, sin diálogos.
-
-## Suite "Login Nueve Once correo" y el Turnstile de Cloudflare
-
-Esta suite es distinta a las de SIGNO: valida el **login passwordless por correo** de la
-**app del paciente** (`app.staging.nueveonce.com`). El flujo es: documento → canal correo →
-**Turnstile de Cloudflare** → se envía un **enlace mágico** al buzón **yopmail** → se abre el
-enlace → dashboard. Sus variables van en `.env` (`APP_STAGING_BASE_URL`, `PATIENT_QA_*`,
-`YOPMAIL_INBOX`).
-
-> 🔴 **El Turnstile bloquea la ejecución automática.** En staging el reto es **interactivo**
-> (checkbox *"Verifique que es un ser humano"*), no el modo *managed* que pasa solo.
-> Cloudflare detecta el navegador automatizado (vía CDP) y no emite el token, **ni siquiera
-> con Chrome real** (`channel: 'chrome'`). Resolver o saltar un CAPTCHA desde la automatización
-> **no es una opción** (es evadir un control anti-bot).
->
-> **La solución correcta es de staging, no del test:** que el equipo configure en staging un
-> **sitekey de prueba de Turnstile** (claves *dummy* oficiales de Cloudflare que siempre emiten
-> token), detrás de una variable de entorno para que **solo staging** las use. Con eso la suite
-> pasa sola en headless y en CI, sin cambios en el test. Detalle y valores exactos del pedido en
-> [`docs/turnstile-e2e-staging.md`](docs/turnstile-e2e-staging.md).
->
-> Alternativas equivalentes: bypass por cabecera/IP allowlisteada en el backend, o un endpoint
-> de prueba (solo-staging) que entregue el enlace mágico sin el gate.
-
-**Correrla en local marcando el checkbox a mano** (no sirve para CI, pero valida el resto del
-flujo): amplía la espera del Turnstile para darte tiempo y córrela visible.
-
-```bash
-# Windows PowerShell:  $env:TURNSTILE_WAIT_MS=120000
-TURNSTILE_WAIT_MS=120000 npx playwright test tests/login-nueve-once.spec.ts --headed --workers=1
+```
+nueveonce-qa-automation/
+├─ tests/
+│  ├─ *.spec.ts                  # una suite por archivo
+│  └─ support/
+│     ├─ env.ts                  # lee .env
+│     ├─ *.data.ts               # datos de prueba
+│     └─ pages/                  # Page Objects (toda la localización vive aquí)
+├─ platform/
+│  ├─ server.js                  # panel (Express, puerto 3100)
+│  ├─ suites.js                  # registro de suites (agrupadas por categoría)
+│  └─ public/                    # UI del panel (index.html, styles.css, app.js)
+├─ scripts/                      # sesiones de login a mano, sync-push, utilidades
+├─ docs/                         # documentación (ver abajo)
+├─ .github/workflows/            # ci.yml (typecheck) · e2e.yml (E2E a demanda)
+├─ playwright.config.ts          # ejecución serial; staging en modo visible
+├─ Makefile · .nvmrc · .env.example
+└─ README.md
 ```
 
-`TURNSTILE_WAIT_MS` solo amplía la espera (default 30 s); **no** resuelve el reto: lo marca la
-persona. Cuando staging tenga el sitekey de prueba, esta variable deja de hacer falta.
+## Documentación
 
-## Notas sobre selectores
+| Tema | Dónde |
+|---|---|
+| Puesta a punto (cero a correr) | [`docs/onboarding.md`](docs/onboarding.md) |
+| Cómo está armado (panel, Playwright, SPA) | [`docs/architecture/overview.md`](docs/architecture/overview.md) |
+| Operación día a día + troubleshooting | [`docs/operations/runbook.md`](docs/operations/runbook.md) |
+| Seguridad (secretos, CAPTCHA, datos) | [`docs/security.md`](docs/security.md) |
+| Turnstile en staging (E2E) | [`docs/turnstile-e2e-staging.md`](docs/turnstile-e2e-staging.md) |
+| Trabajar con Claude Code | [`.claude/README.md`](.claude/README.md) |
 
-SIGNO es una SPA con enrutamiento por hash (`#/`). El Page Object de login usa selectores
-resilientes (email/username, `formControlName`, placeholder, `type=password`,
-`button[type=submit]`). Si el formulario real difiere, ajusta **solo**
-`tests/support/pages/login.page.ts`.
+## Sincronización a dos repositorios
 
-La verificación de login exitoso usa señales reales del Dashboard de SIGNO: el encabezado
-**“Dashboard”** y el botón **“Cerrar sesión”**.
+El repo vive en dos lugares de GitHub:
+
+- `origin` → **jhonny100379-art/nueveonce-qa-automation**
+- `gno` → **Grupo-Nuevo-Once/nueveonce-automatizacion-qa** (organización)
+
+Para empujar la rama actual a **los dos** de una:
+
+```bash
+npm run sync        # = node scripts/sync-push.js   (también: make sync)
+```
+
+Son cuentas distintas, así que cada remoto se empuja con su propia credencial. `npm run sync`
+empuja a `origin` con la cuenta activa del `gh` CLI y a `gno` con la cuenta **jcaballero-netizen**
+(miembro de la organización):
+
+- si existe la variable `GH_TOKEN` (token de jcaballero-netizen), la usa (temporal, no se
+  guarda), **o**
+- si no, hace `gh auth switch` a `jcaballero-netizen` — para eso esa cuenta debe estar
+  autenticada una vez: `gh auth login` como jcaballero-netizen.
+
+> La sincronía es **unidireccional desde tu máquina** (push a ambos). `fetch`/`pull` sigue de
+> `origin`; no edites por la web en el repo de la org o divergirá. **PRs y Actions son por repo.**
+
+## Seguridad
+
+Secretos **solo en `.env`** (ignorado por git); perfiles de sesión (`tests/.auth/`) tampoco se
+suben. **No** se resuelven CAPTCHAs/Turnstile desde los tests. Todo apunta a **staging**.
+Detalle en [`docs/security.md`](docs/security.md).

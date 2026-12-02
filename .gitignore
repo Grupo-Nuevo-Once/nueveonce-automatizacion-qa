@@ -9,6 +9,8 @@ platform/runs/
 
 # Secretos: nunca se suben al repo
 .env
+# Perfil/estado de sesión persistente (tokens de login): nunca al repo
+tests/.auth/
 
 *.log
 .DS_Store

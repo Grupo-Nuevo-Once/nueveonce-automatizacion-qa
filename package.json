@@ -9,6 +9,8 @@
     "test": "playwright test",
     "test:headed": "playwright test --headed",
     "test:login": "playwright test tests/login.spec.ts",
+    "typecheck": "tsc --noEmit",
+    "sync": "node scripts/sync-push.js",
     "report": "allure generate allure-results --clean -o allure-report && allure open allure-report",
     "allure:generate": "allure generate allure-results --clean -o allure-report",
     "allure:open": "allure open allure-report",
@@ -32,7 +34,10 @@
     "typescript": "^5.7.3"
   },
   "dependencies": {
+    "@types/mailparser": "^3.9.0",
     "dotenv": "^16.4.7",
-    "express": "^4.21.2"
+    "express": "^4.21.2",
+    "imapflow": "^2.12.1",
+    "mailparser": "^3.14.5"
   }
 }

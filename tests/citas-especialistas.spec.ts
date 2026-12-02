@@ -28,11 +28,11 @@ test.describe('Citas - Especialistas', () => {
       await login.expectLoggedIn();
     });
 
-    await test.step('Buscar al paciente por cédula y validar su cobertura', async () => {
+    await test.step('Buscar al paciente, elegir póliza y continuar', async () => {
       await citas.goto();
       await citas.buscarPaciente(PACIENTE.numero);
       await citas.seleccionarPaciente(PACIENTE.nombre);
-      await citas.expectCubiertoPorPlan();
+      await citas.seleccionarPoliza('GRUPO NUEVE ONCE');
       await citas.continuarAHorario();
     });
 

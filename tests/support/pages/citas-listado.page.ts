@@ -45,13 +45,32 @@ export class CitasPage {
     await this.documentoInput.fill(documento);
   }
 
-  /** Verifica que en la tabla aparece una cita del paciente indicado. */
-  async expectCitaDePaciente(nombre: string): Promise<void> {
-    // Las filas de datos se renderizan como <button> (fila clicable), no como
-    // role=row; el nombre del paciente vive en una celda de la fila.
+  /**
+   * Verifica que en la tabla aparece una cita del paciente indicado.
+   *
+   * La cita que acaba de agendar la suite de Especialistas puede tardar unos
+   * segundos en reflejarse en el listado (indexado en el backend). Por eso, si
+   * no aparece al primer intento, recarga la página, vuelve a filtrar y reintenta
+   * un par de veces antes de darla por ausente.
+   *
+   * Las filas de datos se renderizan como <button> (fila clicable), no como
+   * role=row; el nombre del paciente vive en una celda de la fila.
+   */
+  async expectCitaDePaciente(nombre: string, documento?: string): Promise<void> {
     const patron = new RegExp(nombre.replace(/\s+/g, '\\s+'), 'i');
-    await expect(
-      this.page.getByRole('table').getByRole('cell', { name: patron }).first(),
-    ).toBeVisible({ timeout: 15_000 });
+    const celda = this.page.getByRole('table').getByRole('cell', { name: patron }).first();
+
+    const maxIntentos = 4;
+    for (let intento = 1; intento < maxIntentos; intento++) {
+      if (await celda.isVisible().catch(() => false)) return;
+      // Dale tiempo al backend y refresca el listado antes de reintentar.
+      await this.page.waitForTimeout(3000);
+      await this.goto();
+      await this.expectCargado();
+      if (documento) await this.filtrarPorDocumento(documento);
+    }
+
+    // Último intento con aserción explícita (mensaje de error claro si no llega).
+    await expect(celda).toBeVisible({ timeout: 15_000 });
   }
 }

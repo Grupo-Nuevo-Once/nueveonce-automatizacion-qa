@@ -23,7 +23,7 @@ test.describe('Citas (listado)', () => {
 
     await test.step('Filtrar por documento del paciente', async () => {
       await citas.filtrarPorDocumento(PACIENTE.documento);
-      await citas.expectCitaDePaciente(PACIENTE.nombre);
+      await citas.expectCitaDePaciente(PACIENTE.nombre, PACIENTE.documento);
     });
   });
 });
