@@ -1,16 +1,17 @@
 #!/usr/bin/env node
 /**
  * Sincroniza la rama actual a los DOS repositorios:
- *   - origin      -> jhonny100379-art/nueveonce-qa-automation
- *   - jcaballero  -> jcaballero-netizen/nueveonce-automatizacion-qa
+ *   - origin  -> jhonny100379-art/nueveonce-qa-automation
+ *   - gno     -> Grupo-Nuevo-Once/nueveonce-automatizacion-qa (organización)
  *
  * Son cuentas de GitHub distintas, así que un `git push` normal no puede empujar
- * a ambas con la misma credencial. Este script empuja a cada remoto con la cuenta
+ * a ambos con la misma credencial. Este script empuja a cada remoto con la cuenta
  * que corresponde:
  *   - origin: la cuenta activa del gh CLI (jhonny100379-art).
- *   - jcaballero: si existe la variable de entorno GH_TOKEN (token de
- *     jcaballero-netizen), la usa; si no, hace `gh auth switch` a esa cuenta
- *     (requiere haberla autenticado una vez con `gh auth login`).
+ *   - gno: el repo está en la organización Grupo-Nuevo-Once; se empuja con la cuenta
+ *     jcaballero-netizen (miembro de la org). Si existe la variable GH_TOKEN (token
+ *     de esa cuenta), la usa; si no, hace `gh auth switch` a ella (requiere haberla
+ *     autenticado una vez con `gh auth login`).
  *
  * Uso:
  *   node scripts/sync-push.js          # empuja la rama actual a ambos
@@ -22,8 +23,9 @@
 const { execSync } = require('node:child_process');
 
 const ORIGIN = 'origin';
-const MIRROR = 'jcaballero';
-const MIRROR_ACCOUNT = 'jcaballero-netizen';
+const MIRROR = 'gno'; // remoto del repo en la organización Grupo-Nuevo-Once
+const MIRROR_REPO = 'Grupo-Nuevo-Once/nueveonce-automatizacion-qa';
+const MIRROR_ACCOUNT = 'jcaballero-netizen'; // cuenta (miembro de la org) que empuja el espejo
 const MAIN_ACCOUNT = 'jhonny100379-art';
 // Helper de credenciales one-shot: resetea la lista y usa solo la de gh.
 const GH_CRED = '-c credential.helper= -c credential.helper="!gh auth git-credential"';
@@ -53,7 +55,7 @@ run(`git push ${ORIGIN} ${branch}`);
 if (!remoteExists(MIRROR)) {
   console.error(
     `\n[sync] No existe el remoto "${MIRROR}". Agrégalo con:\n` +
-      `  git remote add ${MIRROR} https://github.com/${MIRROR_ACCOUNT}/nueveonce-automatizacion-qa.git\n`
+      `  git remote add ${MIRROR} https://github.com/${MIRROR_REPO}.git\n`
   );
   process.exit(1);
 }

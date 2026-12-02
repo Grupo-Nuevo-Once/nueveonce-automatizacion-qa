@@ -160,10 +160,10 @@ nueveonce-qa-automation/
 
 ## Sincronización a dos repositorios
 
-El repo se mantiene en **dos cuentas** de GitHub:
+El repo vive en dos lugares de GitHub:
 
 - `origin` → **jhonny100379-art/nueveonce-qa-automation**
-- `jcaballero` → **jcaballero-netizen/nueveonce-automatizacion-qa**
+- `gno` → **Grupo-Nuevo-Once/nueveonce-automatizacion-qa** (organización)
 
 Para empujar la rama actual a **los dos** de una:
 
@@ -171,8 +171,9 @@ Para empujar la rama actual a **los dos** de una:
 npm run sync        # = node scripts/sync-push.js   (también: make sync)
 ```
 
-Como son cuentas distintas, cada remoto se empuja con su propia credencial. `npm run sync`
-empuja a `origin` con la cuenta activa del `gh` CLI y a `jcaballero` así:
+Son cuentas distintas, así que cada remoto se empuja con su propia credencial. `npm run sync`
+empuja a `origin` con la cuenta activa del `gh` CLI y a `gno` con la cuenta **jcaballero-netizen**
+(miembro de la organización):
 
 - si existe la variable `GH_TOKEN` (token de jcaballero-netizen), la usa (temporal, no se
   guarda), **o**
@@ -180,7 +181,7 @@ empuja a `origin` con la cuenta activa del `gh` CLI y a `jcaballero` así:
   autenticada una vez: `gh auth login` como jcaballero-netizen.
 
 > La sincronía es **unidireccional desde tu máquina** (push a ambos). `fetch`/`pull` sigue de
-> `origin`; no edites por la web en `jcaballero` o divergirá. **PRs y Actions son por repo.**
+> `origin`; no edites por la web en el repo de la org o divergirá. **PRs y Actions son por repo.**
 
 ## Seguridad
 

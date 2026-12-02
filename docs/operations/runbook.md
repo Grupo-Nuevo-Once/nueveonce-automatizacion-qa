@@ -93,7 +93,7 @@ npx playwright test tests/sesion-paciente.spec.ts
 ## Sincronizar los dos repos
 
 ```bash
-npm run sync             # empuja la rama actual a origin (jhonny) y a jcaballero
+npm run sync             # empuja la rama actual a origin (jhonny) y a gno (org Grupo-Nuevo-Once)
 ```
 
 Requisitos y detalle en [`../../README.md` → Sincronización](../../README.md#sincronización-a-dos-repositorios).
