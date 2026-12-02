@@ -48,8 +48,11 @@ function remoteExists(name) {
 const branch = capture('git rev-parse --abbrev-ref HEAD');
 console.log(`\n== Sincronizando rama "${branch}" a los dos repos ==\n`);
 
-// 1) origin (cuenta activa)
-run(`git push ${ORIGIN} ${branch}`);
+// 1) origin (cuenta activa). Se empuja SIN GH_TOKEN: ese token es de la otra cuenta
+// y no debe usarse contra el repo de origin.
+const envNoToken = { ...process.env };
+delete envNoToken.GH_TOKEN;
+run(`git push ${ORIGIN} ${branch}`, { env: envNoToken });
 
 // 2) jcaballero (espejo en la otra cuenta)
 if (!remoteExists(MIRROR)) {
