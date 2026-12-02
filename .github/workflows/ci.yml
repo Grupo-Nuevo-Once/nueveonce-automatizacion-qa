@@ -1,0 +1,27 @@
+name: CI (typecheck)
+
+# Chequeo rápido y sin secretos: verifica tipos de TypeScript en cada push y PR.
+# Las pruebas E2E NO corren aquí (staging bloquea navegadores headless / de
+# datacenter); se ejecutan a demanda con el workflow "E2E (Playwright)".
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  typecheck:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Instalar dependencias
+        run: npm ci
+
+      - name: Typecheck
+        run: npm run typecheck
